@@ -90,6 +90,7 @@ def generate_launch_description():
         output="screen",
         parameters=[nav2_params_configured, {'use_sim_time': use_sim_time}],
         # remappings=[('/cmd_vel', '/nav_vel')],
+        remappings=[('/cmd_vel', '/cmd_vel_unused')],
         arguments=['--ros-args', '--log-level', log_level],
     )
 
@@ -104,19 +105,22 @@ def generate_launch_description():
             'plan_topic': '/plan',
             'cmd_vel_topic': '/nav_vel',
             'controller_frequency': 10.0,
-            'lookahead_distance': 0.2,
+            'lookahead_distance': 0.5,
             'goal_tolerance': 0.05,
         }],
     )
 
+    
     behavior_server_node = Node(
         package='nav2_behaviors',
         executable='behavior_server',
         name='behavior_server',
         output='screen',
         parameters=[nav2_params_configured, {'use_sim_time': use_sim_time}],
+        remappings=[('/cmd_vel', '/cmd_vel_unused')],
         arguments=['--ros-args', '--log-level', log_level]
     )
+
 
     # Behavior Tree Navigator (replaces move_base)
     #runs behaviour tree xml file to coordinate navigation
