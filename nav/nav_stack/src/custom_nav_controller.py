@@ -19,7 +19,7 @@ class CustomNavController(Node):
         self.declare_parameter("controller_frequency", 10.0)
         self.declare_parameter("lookahead_distance", 0.2)
         self.declare_parameter("goal_tolerance", 0.05)
-        self.declare_parameter("kP", 10.5)
+        self.declare_parameter("kP", 2.0)
         self.declare_parameter("kD", 0.1)
         self.declare_parameter("max_linear_velocity", 0.3)
         self.declare_parameter("max_angular_velocity", 1.5)
@@ -144,8 +144,8 @@ class CustomNavController(Node):
             math.cos(angle_error),
         )
 
-        if abs(angle_error) > math.pi / 2:
-            # Target is more than 90 degrees away: rotate in place.
+        if abs(angle_error) > math.pi / 6:
+            # Target is more than 30 degrees away: rotate in place.
 
             dt = 1.0 / self.controller_update_frequency
 
@@ -207,7 +207,7 @@ class CustomNavController(Node):
             min(angular_velocity, current_angular_velocity + max_angular_change)
         )
 
-        if abs(angle_error) > math.pi / 2 and abs(linear_velocity) > 1e-3:
+        if abs(angle_error) > math.pi / 6 and abs(linear_velocity) > 1e-3:
             angular_velocity = 0.0
             self.previous_angle_error = None
 
