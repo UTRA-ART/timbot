@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CycloneDDS config for the sim container (used by docker/compose.cyclone.yaml).
+
+  With TIMBOT_CV=1 the camera publishes ~4.9 MB point clouds (/zed_node/left/points) at
+  ~4 Hz. Each arrives as thousands of UDP fragments, which overflow Cyclone's default
+  socket receive buffer (~200 KB); a best-effort subscriber (pointcloud_frame_relay) then
+  drops every cloud. Cartographer waits forever on /zed_node/left/obstacle_points, there is
+  no map->base_link TF, and Nav2 never activates.
+
+  A larger receive buffer fixes it. Tested on Apple Silicon (Docker Desktop):
+  defaults: ~48k dropped packets, Nav2 never active; this config: 0 drops, Nav2 active in
+  ~18 s, 3/3 runs.
+
+  "max" requests 4 MB but accepts what the OS allows (net.core.rmem_max), so it can't stop
+  the sim from starting on hosts with a lower limit; those may still need the limit raised.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <Internal>
+      <SocketReceiveBufferSize max="4MB"/>
+    </Internal>
+  </Domain>
+</CycloneDDS>

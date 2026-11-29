@@ -66,6 +66,7 @@
               <metal>
                 <albedo_map>IGVC_pavement.png</albedo_map>
                 <roughness>0.9</roughness>
+                <metalness>0.0</metalness>
               </metal>
             </pbr>
           </material>

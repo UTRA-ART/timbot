@@ -1,0 +1,13 @@
+# Larger CycloneDDS socket receive buffer; fixes Nav2 never activating with TIMBOT_CV=1
+# (camera point clouds lost to UDP drops; details in docker/cyclonedds.xml).
+#   TIMBOT_CV=1 docker compose -f compose.yaml -f docker/compose.cyclone.yaml up [dev]
+
+x-cyclone: &cyclone
+  environment:
+    CYCLONEDDS_URI: file:///etc/cyclonedds.xml
+  volumes:
+    - ./docker/cyclonedds.xml:/etc/cyclonedds.xml:ro
+
+services:
+  sim: *cyclone
+  dev: *cyclone

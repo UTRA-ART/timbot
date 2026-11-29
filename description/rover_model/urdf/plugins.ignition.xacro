@@ -10,7 +10,7 @@
     <!-- CRITICAL: Sensors system plugin - required for all sensors to work -->
     <gazebo>
         <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
-            <render_engine>ogre</render_engine>
+            <render_engine>ogre2</render_engine>
         </plugin>
     </gazebo>
 
