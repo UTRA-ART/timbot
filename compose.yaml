@@ -11,7 +11,7 @@ x-sim: &sim
   ports:
     - "8765:8765"
   environment:
-    TIMBOT_CONFIG: ${TIMBOT_CONFIG:-sim_headless.yaml}
+    TIMBOT_CONFIG: ${TIMBOT_CONFIG:-sim.yaml}
     TIMBOT_CV: ${TIMBOT_CV:-0}
     TIMBOT_LOG_LEVEL: ${TIMBOT_LOG_LEVEL:-}
     TIMBOT_WORLD: ${TIMBOT_WORLD:-1}

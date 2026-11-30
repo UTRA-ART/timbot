@@ -1,7 +1,7 @@
 #!/bin/bash
 # Container entrypoint: build (dev only), display for Gazebo's sensors,
 # Foxglove bridge, then the sim. Options (environment variables):
-#   TIMBOT_CONFIG=<file>  launch config in launch/config/ (default sim_headless.yaml)
+#   TIMBOT_CONFIG=<file>  launch config in launch/config/ (default sim.yaml, run headless)
 #   TIMBOT_CV=1           simulated ZED camera + lane/depth detection (heavy without a GPU)
 #   TIMBOT_LOG_LEVEL=<l>  set every stage's log_level (debug|info|warn|error), e.g. to
 #                         see node logs in Foxglove's Log panel (/rosout)
@@ -26,7 +26,9 @@ source /ws/install/setup.bash
 # Runtime copy of the config with the overrides applied (launch accepts an absolute path).
 share=$(ros2 pkg prefix timbot_launch)/share/timbot_launch/config
 CONFIG=/tmp/run_config.yaml
-cp "$share/${TIMBOT_CONFIG:-sim_headless.yaml}" "$CONFIG"
+cp "$share/${TIMBOT_CONFIG:-sim.yaml}" "$CONFIG"
+# Headless: Gazebo server only (sensors still render offscreen), and Foxglove instead of RViz.
+sed -i -e "s/^  gui: true/  gui: false/" -e "/^rviz:/,/^[^ ]/ s/^  enabled: true/  enabled: false/" "$CONFIG"
 [ "${TIMBOT_CV:-0}" = 1 ] && sed -i "s/^cv_enabled: false/cv_enabled: true/" "$CONFIG"
 if [ -n "${TIMBOT_LOG_LEVEL:-}" ]; then
     case "$TIMBOT_LOG_LEVEL" in
@@ -54,6 +56,8 @@ ros2 launch foxglove_bridge foxglove_bridge_launch.xml address:=0.0.0.0 port:=87
 # Foxglove's 3D panel publishes poses to /move_base_simple/goal unless its layout
 # says otherwise; Nav2 only listens on /goal_pose.
 ros2 run topic_tools relay /move_base_simple/goal /goal_pose &
+# Costmaps raised a few cm above /map so Foxglove doesn't z-fight them (/foxglove/*_costmap).
+python3 /ws/src/timbot/docker/costmap_lift.py &
 
 # The Gazebo world's scenery as markers on /gazebo_world (Foxglove can't show Gazebo itself).
 world_args=$(python3 - "$CONFIG" "${TIMBOT_WORLD:-1}" <<'EOF'

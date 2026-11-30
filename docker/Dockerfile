@@ -59,6 +59,9 @@ RUN apt-get update \
 
 WORKDIR /ws
 COPY docker/start_sim.sh /start_sim.sh
+# Bigger DDS receive buffer so CV point clouds aren't dropped (details in the file).
+COPY docker/cyclonedds.xml /etc/cyclonedds.xml
+ENV CYCLONEDDS_URI=file:///etc/cyclonedds.xml
 EXPOSE 8765
 ENTRYPOINT ["/start_sim.sh"]
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  CycloneDDS config for the sim container (used by docker/compose.cyclone.yaml).
+  CycloneDDS config for the sim container (copied into the image by docker/Dockerfile).
 
   With TIMBOT_CV=1 the camera publishes ~4.9 MB point clouds (/zed_node/left/points) at
   ~4 Hz. Each arrives as thousands of UDP fragments, which overflow Cyclone's default

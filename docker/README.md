@@ -56,7 +56,7 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 | `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). Best with the GPU setup below. On the CPU it still works, but the camera drops to ~3 Hz and the sim runs below real time (real-time factor ~0.6–0.9). |
 | `TIMBOT_LOG_LEVEL=info` | Sets every node's log level (`debug`, `info`, `warn`, `error`). The configs default most nodes to `error`; use `info` to see node logs in a Foxglove **Log** panel on `/rosout`. Launch and Gazebo output only appear in `docker compose logs -f`. |
 | `TIMBOT_WORLD=0` | Don't publish the ground-truth topics at all (`/gazebo_world*`); saves a little CPU in the container. |
-| `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim_headless.yaml`: `sim.yaml` minus GUI/RViz). |
+| `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim.yaml`; always run headless: no Gazebo GUI or RViz). |
 | `TIMBOT_TAG=<tag>` | Which published image `docker compose up` pulls (default `latest`, built from `main`; `docker` = the `docker` branch). |
 
 ## Using it in Foxglove
@@ -117,6 +117,10 @@ No window opens; Gazebo just uses your display's GPU to render its sensors.
 - **Foxglove can't connect / sim has no sensor data, with a VPN on:** Cisco Secure
   Client (AnyConnect) blocks traffic to Docker's networks while connected. Disconnect
   it, or enable *Allow local (LAN) access* in its preferences if your profile allows.
+- **With `TIMBOT_CV=1` on Linux, obstacle points are missing or Nav2 never activates:** the
+  camera's point clouds need a 4 MB network receive buffer (`docker/cyclonedds.xml`), and
+  Linux caps it at `net.core.rmem_max` (often ~208 KB). Check with `sysctl net.core.rmem_max`;
+  raise it with `sudo sysctl -w net.core.rmem_max=4194304`.
 
 ## Limits
 - Simulation only. The real rover (`comp.yaml`, serial/USB devices, the Pi link) stays on the native install.
