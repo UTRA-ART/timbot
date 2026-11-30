@@ -167,7 +167,7 @@ nav_stack:
 
 # --- Stage 9: Load Waypoints ---
 load_waypoints:
-  enabled: false
+  enabled: true
   config_file: sim_waypoints_fixed.json
   gps_topic: /gps/fix
   log_level: error
