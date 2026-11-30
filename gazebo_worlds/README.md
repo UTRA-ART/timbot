@@ -26,11 +26,10 @@ ros2 launch gazebo_worlds load_igvc_full.launch.py
 
 ## File explanation
 - `track.world`: Standard map, has walls so LIDAR marks lane lines 
-- `track_cv.world`: Standard map, has no walls so CV marks lane lines
+- `track_no_walls.world`: Older map without walls (doesn't have the map fixes)
 - `ramp_track.world`: Test with ramp in front of robot on spawn
 - `empty.world`: Just the floor, with no obstacles
 
 - `IGVC_pavement.png`: Modified map to widen areas which are clearly wrong
-- `composite_preview.png`: The original IGVC rules map vs `IGVC_pavement.png`, for comparison
 
 The original map and track are in git history: `git show 06e3c43:gazebo_worlds/worlds/IGVC_pavement.png > IGVC_pavement_old.png` (same for `track.world`).

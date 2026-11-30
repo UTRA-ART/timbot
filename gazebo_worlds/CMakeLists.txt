@@ -15,12 +15,6 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}/
 )
 
-# Patched ign-rendering media files, laid over the system copy at launch
-install(DIRECTORY
-  rendering
-  DESTINATION share/${PROJECT_NAME}/
-)
-
 # Publishes the world's scenery as markers (used by the Docker/Foxglove sim)
 install(PROGRAMS
   scripts/world_markers.py

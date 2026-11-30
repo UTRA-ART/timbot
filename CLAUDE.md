@@ -161,7 +161,7 @@ When editing odom: the **process_noise_covariance** matrices and the per-sensor 
 - `ds4_driver/` PS4 controller, `teleop_twist_joy/` (`ds4_config.yaml`), `teleop_twist_keyboard/`.
 - `debug/cmd_vel_subscriber.py` debug helper.
 
-### `gazebo_worlds/` — `worlds/` (`track.world` default, plus `track_cv` (no walls, for CV), `ramp_track`, `empty`) + `launch/gazebo.launch.py` (runs `ign gazebo`, sets `IGN_GAZEBO_RESOURCE_PATH`, `LIBGL_ALWAYS_SOFTWARE` from `software_rendering`).
+### `gazebo_worlds/` — `worlds/` (`track.world` default, plus `ramp_track`, `track_no_walls`, `empty`) + `launch/gazebo.launch.py` (runs `ign gazebo`, sets `IGN_GAZEBO_RESOURCE_PATH`, `LIBGL_ALWAYS_SOFTWARE` from `software_rendering`).
 
 ### `timbot_gui/` — PyQt5 dashboard (`ros2 run timbot_gui timbot_gui`): node/topic monitor, one-click subsystem launch (sim/comp selector), and a `/cmd_vel` rosbag/CSV recorder ("BagWriter") using `rosbag2_py`. The **only `ament_python` package** in the repo. Docs in `timbot_gui/docs/README_GUI.md`.
 
