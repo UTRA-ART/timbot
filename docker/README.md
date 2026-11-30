@@ -89,6 +89,19 @@ docker compose -f compose.yaml -f docker/compose.gpu.yaml up dev
 ```
 No window opens; Gazebo just uses your display's GPU to render its sensors.
 
+## Windows GPU for CV (optional)
+With Docker Desktop's WSL2 backend, `TIMBOT_CV=1` can render on your Windows GPU
+(through Mesa's D3D12 driver): the camera then runs at its full 10 Hz and the sim
+in real time, instead of ~5 Hz and ~0.5×. Run it from a **WSL shell** (it mounts
+WSL's `/usr/lib/wsl`), with Docker Desktop → Settings → Resources → WSL integration
+on for that distro:
+```bash
+TIMBOT_CV=1 docker compose -f compose.yaml -f docker/compose.wsl-gpu.yaml up dev
+```
+Picks the NVIDIA GPU by default; on another GPU set `TIMBOT_GPU_NAME` to part of its
+name (e.g. `TIMBOT_GPU_NAME=AMD`). Without `TIMBOT_CV=1` it renders on the CPU as usual:
+the non-CV sim doesn't need the GPU, and its lidar reads wrong on this driver.
+
 ## Troubleshooting
 - **`failed to connect to the docker API` (`npipe://` or `docker.sock`):** Docker
   Desktop isn't running. Start it, wait until the engine is running, and retry (in a

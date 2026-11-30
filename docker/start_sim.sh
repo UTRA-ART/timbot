@@ -8,6 +8,9 @@
 #   TIMBOT_WORLD=0        don't publish the Gazebo world's scenery (/gazebo_world*)
 #   TIMBOT_GPU=1          render on the host GPU; needs the GPU passed in and the
 #                         host's X display (DISPLAY + /tmp/.X11-unix) mounted. Linux only.
+#   TIMBOT_GPU=wsl        render on the Windows GPU (Docker Desktop on WSL2) through Mesa's
+#                         d3d12 driver; needs /dev/dxg and /usr/lib/wsl mounted
+#                         (docker/compose.wsl-gpu.yaml). TIMBOT_GPU_NAME picks the adapter.
 set -e
 source /opt/ros/humble/setup.bash
 
@@ -44,7 +47,28 @@ else
     # another process, which makes Xvfb refuse to start.
     rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
     Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
-    export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+    export DISPLAY=:99
+    # Without the camera the sensors use ogre, whose gpu_lidar rays all read range_min on
+    # the d3d12 driver; that sim runs at full speed on the CPU anyway, so only CV uses the GPU.
+    if [ "${TIMBOT_GPU:-0}" = wsl ] && ! grep -q "^cv_enabled: true" "$CONFIG"; then
+        echo "TIMBOT_GPU=wsl: CV is off, so rendering on the CPU (the GPU only helps TIMBOT_CV=1)." >&2
+        export LIBGL_ALWAYS_SOFTWARE=1
+    elif [ "${TIMBOT_GPU:-0}" = wsl ]; then
+        if [ ! -e /dev/dxg ] || [ ! -e /usr/lib/wsl/lib/libd3d12.so ]; then
+            echo "TIMBOT_GPU=wsl needs /dev/dxg and /usr/lib/wsl (docker/compose.wsl-gpu.yaml, Docker Desktop on WSL2)." >&2
+            exit 1
+        fi
+        # Mesa's d3d12 driver draws on the Windows GPU through WSL's D3D12 libraries,
+        # still via Xvfb. Without an adapter name it may pick an integrated GPU.
+        # Ogre (ogre2) aborts in TextureGpu::copyTo without GL_ARB_copy_image; d3d12 only
+        # lacks it for compressed<->plain copies (it has GL_NV_copy_image), which Ogre doesn't do.
+        export LD_LIBRARY_PATH=/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+            GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME="${TIMBOT_GPU_NAME:-NVIDIA}" \
+            MESA_EXTENSION_OVERRIDE=+GL_ARB_copy_image
+        sed -i "s/software_rendering: '1'/software_rendering: '0'/" "$CONFIG"
+    else
+        export LIBGL_ALWAYS_SOFTWARE=1
+    fi
 fi
 
 # use_sim_time: Foxglove then stamps the goals it publishes with sim time, not the
