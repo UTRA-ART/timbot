@@ -57,7 +57,7 @@ ros2 run topic_tools relay /move_base_simple/goal /goal_pose &
 for c in global:0.02 local:0.04; do
     ros2 run topic_tools transform "/${c%%:*}_costmap/costmap" "/foxglove/${c%%:*}_costmap" \
         nav_msgs/msg/OccupancyGrid "setattr(m.info.origin.position, 'z', ${c##*:}) or m" --import nav_msgs \
-        --qos-reliability reliable --qos-durability transient_local --qos-depth 1 &
+        --wait-for-start --qos-reliability reliable --qos-durability transient_local --qos-depth 1 &
 done
 
 # The Gazebo world's scenery as markers on /gazebo_world (Foxglove can't show Gazebo itself).
