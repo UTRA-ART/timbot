@@ -1,5 +1,5 @@
-# Headless Timbot simulation: Gazebo (server only) + full autonomy stack +
-# foxglove_bridge. No GPU or display needed; view it with Foxglove.
+# Dependencies for the headless Timbot sim: ROS 2, Gazebo (server only), Nav2,
+# Cartographer, foxglove_bridge. No GPU or display needed; view it with Foxglove.
 # Runs on linux/amd64 and linux/arm64 (Apple Silicon). See docker/README.md.
 #
 # Dependencies only: compose.yaml mounts the repo at /ws/src/timbot and start_sim.sh

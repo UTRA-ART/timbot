@@ -2,10 +2,10 @@
 # and builds it at startup) for amd64 and arm64 on native runners and publishes it to
 # ghcr.io/utra-art/timbot-sim, so nobody has to build it locally.
 #   push to main      -> :latest, :main, :sha-<short>
-#   push to a v* tag  -> :<tag>
-#   manual run        -> :<branch>, :sha-<short>   (Actions tab > Docker image > Run workflow;
-#                        only available once this file is on main)
-#   pull request      -> build only, nothing published
+#   push to a v* tag  -> :<tag>, :sha-<short>
+#   manual run        -> :<branch>, :sha-<short> (+ :latest on main)   (Actions tab > Docker image >
+#                        Run workflow; only available once this file is on main)
+#   pull request      -> build only, nothing published (only PRs touching the paths below)
 name: Docker image
 
 on:

@@ -47,7 +47,7 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 
 | Variable | Effect |
 |---|---|
-| `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). Best with the GPU setup below. On the CPU it still works, but the camera drops to ~3 Hz and the sim runs below real time (real-time factor ~0.6–0.9). |
+| `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). Best with the GPU setup below. On the CPU it still works, but the camera runs at ~4–6 Hz and the sim below real time (real-time factor ~0.4–0.6). |
 | `TIMBOT_LOG_LEVEL=info` | Sets every node's log level (`debug`, `info`, `warn`, `error`). The configs default most nodes to `error`; use `info` to see node logs in a Foxglove **Log** panel on `/rosout`. Launch and Gazebo output only appear in `docker compose logs -f`. |
 | `TIMBOT_WORLD=0` | Don't publish the ground-truth topics at all (`/gazebo_world*`); saves a little CPU in the container. |
 | `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim.yaml`; always run headless: no Gazebo GUI or RViz). |
