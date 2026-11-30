@@ -2,10 +2,10 @@
 # foxglove_bridge. No GPU or display needed; view it with Foxglove.
 # Runs on linux/amd64 and linux/arm64 (Apple Silicon). See docker/README.md.
 #
-# Targets (build from the repo root, e.g. docker build -f docker/Dockerfile --target sim .):
-#   sim  (default) dependencies + a built copy of the source. What CI publishes.
-#   dev  dependencies only; the source is mounted in and built at startup
-#        (compose.yaml's `dev` service), so code changes don't need an image rebuild.
+# Dependencies only: compose.yaml mounts the repo at /ws/src/timbot and start_sim.sh
+# builds it at startup, so code changes never need an image rebuild. CI publishes this
+# image (ghcr.io/utra-art/timbot-sim); rebuild locally only after changing this file
+# or a package.xml:  docker compose build
 
 # ---- package.xml files only, so dependency layers are only rebuilt when they change.
 FROM docker.io/library/ros:humble-ros-base-jammy AS manifests
@@ -64,14 +64,3 @@ COPY docker/cyclonedds.xml /etc/cyclonedds.xml
 ENV CYCLONEDDS_URI=file:///etc/cyclonedds.xml
 EXPOSE 8765
 ENTRYPOINT ["/start_sim.sh"]
-
-# ---- Development: mount the repo at /ws/src/timbot; start_sim.sh builds it first.
-FROM deps AS dev
-ENV TIMBOT_BUILD=1
-
-# ---- Self-contained image with the workspace built in.
-FROM deps AS sim
-COPY . /ws/src/timbot
-RUN . /opt/ros/humble/setup.sh \
-    && colcon build --packages-skip zed_open_source \
-    && rm -rf build log

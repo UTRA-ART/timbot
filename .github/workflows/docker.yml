@@ -1,7 +1,7 @@
-# Builds the headless sim image (docker/Dockerfile, target `sim`) for amd64 and
-# arm64 on native runners and publishes it to ghcr.io/utra-art/timbot-sim.
+# Builds the sim's dependency image (docker/Dockerfile; compose.yaml mounts the source
+# and builds it at startup) for amd64 and arm64 on native runners and publishes it to
+# ghcr.io/utra-art/timbot-sim, so nobody has to build it locally.
 #   push to main      -> :latest, :main, :sha-<short>
-#   push to docker    -> :docker, :sha-<short>     (trial branch; drop it here once merged)
 #   push to a v* tag  -> :<tag>
 #   manual run        -> :<branch>, :sha-<short>   (Actions tab > Docker image > Run workflow;
 #                        only available once this file is on main)
@@ -10,7 +10,7 @@ name: Docker image
 
 on:
   push:
-    branches: [main, docker]
+    branches: [main]
     tags: ["v*"]
   pull_request:
     paths:
@@ -67,7 +67,6 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          target: sim
           platforms: ${{ matrix.platform }}
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
           # mode=min: the image's own layers already include the slow dependency

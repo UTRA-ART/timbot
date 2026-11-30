@@ -20,30 +20,24 @@ No ROS install or GPU needed on your machine.
 ## Run the sim
 From the repo root:
 ```bash
-docker compose up
+docker compose up dev
 ```
-This pulls the prebuilt image (`ghcr.io/utra-art/timbot-sim`, built from `main`
-by CI) and starts the sim. Stop it with `Ctrl+C`. To get the latest image: `docker compose pull`.
-If the image isn't published (yet), you'll see `error from registry: denied` (Docker
-Desktop: `unauthorized`) and it
-builds locally instead (about 5–20 min, once). That's expected.
+This pulls the dependency image (`ghcr.io/utra-art/timbot-sim`, built from `main` by CI),
+mounts your checkout into it, runs `colcon build` and starts the sim. Stop it with `Ctrl+C`.
+After editing code, just stop and rerun it (a few seconds when little changed).
 
 Then open Foxglove → **Connect to a robot** → **Foxglove WebSocket** → `ws://localhost:8765`,
 or go straight to
 `https://app.foxglove.dev/utra-art/view?ds=foxglove-websocket&ds.url=ws%3A%2F%2Flocalhost%3A8765`.
 A starter layout is in `docker/foxglove_layout.json` (layout menu → **Import from file**).
 
-## Develop (run your own code)
-```bash
-docker compose up dev
-```
-Mounts your checkout into the container and runs `colcon build` on every start,
-so after editing code just stop and rerun it (a few seconds when little changed).
-The first run builds a local image (10–20 min, needs internet). After that it works offline.
-
+- The first run builds the workspace from scratch (a few minutes); later runs only rebuild what changed.
+- Get the latest image after `main`'s Dockerfile or a `package.xml` changes: `docker compose pull`.
+- Changed the Dockerfile or a `package.xml` yourself? Build the image locally: `docker compose build`.
+  If the image can't be pulled (offline, or not published yet), `docker compose up dev` builds it
+  locally too (10–20 min, once).
 - Build output lives in Docker volumes, not your checkout. If the build gets into
   a bad state: `docker compose down -v`.
-- Changed a `package.xml` or the Dockerfile? Rebuild the image: `docker compose build dev`.
 - Shell inside the running sim: `docker compose exec dev bash`, then
   `source /ws/install/setup.bash` and use `ros2 topic list` etc. as usual.
 
@@ -57,7 +51,7 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 | `TIMBOT_LOG_LEVEL=info` | Sets every node's log level (`debug`, `info`, `warn`, `error`). The configs default most nodes to `error`; use `info` to see node logs in a Foxglove **Log** panel on `/rosout`. Launch and Gazebo output only appear in `docker compose logs -f`. |
 | `TIMBOT_WORLD=0` | Don't publish the ground-truth topics at all (`/gazebo_world*`); saves a little CPU in the container. |
 | `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim.yaml`; always run headless: no Gazebo GUI or RViz). |
-| `TIMBOT_TAG=<tag>` | Which published image `docker compose up` pulls (default `latest`, built from `main`; `docker` = the `docker` branch). |
+| `TIMBOT_TAG=<tag>` | Which published image `docker compose up dev` pulls (default `latest`, built from `main`). |
 
 ## Using it in Foxglove
 - **Send a nav goal:** in the 3D panel, right-click the publish button (⊕, right-hand
@@ -89,8 +83,8 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 Foxglove is the main view, but on Windows (WSL 2) you can also open Gazebo's own
 window. Start the sim with the WSLg override, then open the window:
 ```bash
-docker compose -f compose.yaml -f docker/compose.wslg.yaml up -d dev      # or: ... up -d (sim)
-docker compose exec dev bash src/timbot/docker/gazebo_gui.sh             # or: exec sim ...
+docker compose -f compose.yaml -f docker/compose.wslg.yaml up -d dev
+docker compose exec dev bash src/timbot/docker/gazebo_gui.sh
 ```
 It renders on the CPU, so it can be sluggish. Closing it leaves the sim running.
 Works from a WSL shell, PowerShell or Git Bash.
@@ -101,7 +95,7 @@ halves Gazebo's CPU use and makes `TIMBOT_CV=1` cheap. Install the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), then:
 ```bash
 xhost +SI:localuser:root    # once per login: let the container use your X display
-docker compose -f compose.yaml -f docker/compose.gpu.yaml up        # or: ... up dev
+docker compose -f compose.yaml -f docker/compose.gpu.yaml up dev
 ```
 No window opens; Gazebo just uses your display's GPU to render its sensors.
 
@@ -113,7 +107,7 @@ No window opens; Gazebo just uses your display's GPU to render its sensors.
 - **`exec /start_sim.sh: no such file or directory`, or colcon fails with
   `Syntax error: end of file unexpected` (Windows):** the clone has CRLF line
   endings. Run `git config --global core.autocrlf input`, delete the clone, clone it
-  again, then `docker compose build` (and `docker compose down -v` for dev mode).
+  again, then `docker compose down -v` and `docker compose build`.
 - **Foxglove can't connect / sim has no sensor data, with a VPN on:** Cisco Secure
   Client (AnyConnect) blocks traffic to Docker's networks while connected. Disconnect
   it, or enable *Allow local (LAN) access* in its preferences if your profile allows.
@@ -128,13 +122,11 @@ No window opens; Gazebo just uses your display's GPU to render its sensors.
 - The Gazebo GUI and RViz don't run here; Foxglove replaces both.
 
 ## Maintainers: the published image
-`.github/workflows/docker.yml` builds `--target sim` for amd64 and arm64 on native
-runners and pushes `ghcr.io/utra-art/timbot-sim`:
-`:latest` and `:main` on pushes to `main`, `:docker` on pushes to the `docker`
-branch (temporary, while this is being trialled), `:<tag>` for `v*` tags, and
-`:<branch>` for manual runs (Actions → Docker image → Run workflow; only once the
-workflow is on `main`). Pull requests that touch the Docker files or any
-`package.xml` are built but not pushed.
+`.github/workflows/docker.yml` builds the Dockerfile (dependencies only, no source) for
+amd64 and arm64 on native runners and pushes `ghcr.io/utra-art/timbot-sim`:
+`:latest` and `:main` on pushes to `main`, `:<tag>` for `v*` tags, and `:<branch>` for
+manual runs (Actions → Docker image → Run workflow). Pull requests that touch the
+Docker files or any `package.xml` are built but not pushed.
 
 After the first publish, make the package public (GitHub → UTRA-ART → Packages →
 timbot-sim → Package settings → Change visibility), or members will need

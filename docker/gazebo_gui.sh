@@ -2,7 +2,7 @@
 # Opens the Gazebo GUI for the sim running in this container, on the Windows
 # desktop via WSLg. Needs the container started with docker/compose.wslg.yaml.
 # From the repo root:  docker compose exec dev bash src/timbot/docker/gazebo_gui.sh
-# (or `sim` instead of `dev`). Closing the window leaves the sim running.
+# Closing the window leaves the sim running.
 source /opt/ros/humble/setup.bash
 
 for s in /tmp/wslg/wsl/X0 /tmp/wslg/windows/X0; do
