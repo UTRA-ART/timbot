@@ -3,6 +3,7 @@
 #                          checkout, and runs colcon build on every start
 # Options: TIMBOT_CV=1 docker compose up dev   (also TIMBOT_CONFIG=<file>, TIMBOT_LOG_LEVEL=info, TIMBOT_WORLD=0,
 #          TIMBOT_TAG=<tag> to pull another published image)
+# Linux + NVIDIA GPU: add  -f compose.yaml -f docker/compose.gpu.yaml  after "docker compose".
 
 services:
   dev:

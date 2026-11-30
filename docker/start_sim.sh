@@ -6,6 +6,8 @@
 #   TIMBOT_LOG_LEVEL=<l>  set every stage's log_level (debug|info|warn|error), e.g. to
 #                         see node logs in Foxglove's Log panel (/rosout)
 #   TIMBOT_WORLD=0        don't publish the Gazebo world's scenery (/gazebo_world*)
+#   TIMBOT_GPU=1          render on the host GPU; needs the GPU passed in and the
+#                         host's X display (DISPLAY + /tmp/.X11-unix) mounted. Linux only.
 set -e
 source /opt/ros/humble/setup.bash
 
@@ -33,12 +35,17 @@ if [ -n "${TIMBOT_LOG_LEVEL:-}" ]; then
     sed -i -E "s/^(\s+log_level:\s*)[a-z]+/\1$TIMBOT_LOG_LEVEL/" "$CONFIG"
 fi
 
-# Gazebo's sensors need an OpenGL context even with no GUI.
-# A restarted container keeps the last run's lock; its PID may now be
-# another process, which makes Xvfb refuse to start.
-rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
-Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
-export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+if [ "${TIMBOT_GPU:-0}" = 1 ]; then
+    ldconfig  # pick up the NVIDIA libraries mounted in by the container runtime
+    sed -i "s/software_rendering: '1'/software_rendering: '0'/" "$CONFIG"
+else
+    # Gazebo's sensors need an OpenGL context even with no GUI.
+    # A restarted container keeps the last run's lock; its PID may now be
+    # another process, which makes Xvfb refuse to start.
+    rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+    Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
+    export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+fi
 
 # use_sim_time: Foxglove then stamps the goals it publishes with sim time, not the
 # wall clock (Nav2 can't plan for a goal stamped decades in the sim's future).

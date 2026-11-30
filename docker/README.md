@@ -47,7 +47,7 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 
 | Variable | Effect |
 |---|---|
-| `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). The camera runs at ~4–6 Hz and the sim runs below real time (real-time factor ~0.4–0.6). |
+| `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). Best with the GPU setup below. On the CPU it still works, but the camera runs at ~4–6 Hz and the sim runs below real time (real-time factor ~0.4–0.6). |
 | `TIMBOT_LOG_LEVEL=info` | Sets every node's log level (`debug`, `info`, `warn`, `error`). The configs default most nodes to `error`; use `info` to see node logs in a Foxglove **Log** panel on `/rosout`. Launch and Gazebo output only appear in `docker compose logs -f`. |
 | `TIMBOT_WORLD=0` | Don't publish the ground-truth topics at all (`/gazebo_world*`); saves a little CPU in the container. |
 | `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim.yaml`; always run headless: no Gazebo GUI or RViz). |
@@ -78,6 +78,16 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
   Where the ghost and the grey robot separate, or the lidar/map is offset from the
   walls, the localization estimate is off by that much.
 - **Camera:** an Image panel on `/zed_node/left/image` (needs `TIMBOT_CV=1`).
+
+## Linux + NVIDIA GPU (optional)
+Not needed for the default sim, which runs at full speed on the CPU. The GPU
+halves Gazebo's CPU use and makes `TIMBOT_CV=1` cheap. Install the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), then:
+```bash
+xhost +SI:localuser:root    # once per login: let the container use your X display
+docker compose -f compose.yaml -f docker/compose.gpu.yaml up dev
+```
+No window opens; Gazebo just uses your display's GPU to render its sensors.
 
 ## Troubleshooting
 - **`failed to connect to the docker API` (`npipe://` or `docker.sock`):** Docker
