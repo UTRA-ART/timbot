@@ -159,7 +159,7 @@ teleop_key:
 # --- Stage 8: Nav2 Stack ---
 nav_stack:
   enabled: true
-  config_file: espresso_nav2_bkup.yaml
+  config_file: espresso_nav2_sim.yaml
   log_level: error
   delay_sec: 10.0
   expected_topics:
@@ -168,7 +168,7 @@ nav_stack:
 
 # --- Stage 9: Load Waypoints ---
 load_waypoints:
-  enabled: false
+  enabled: true
   config_file: sim_waypoints_fixed.json
   gps_topic: /gps/fix
   log_level: error
