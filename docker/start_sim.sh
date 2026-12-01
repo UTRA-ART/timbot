@@ -89,10 +89,13 @@ world_args=$(python3 - "$CONFIG" "${TIMBOT_WORLD:-1}" <<'EOF'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
 g, s = c.get('gazebo') or {}, c.get('spawn') or {}
+w = c.get('load_waypoints') or {}
 if g.get('enabled') and s.get('enabled') and sys.argv[2] != '0':
     print(f"-p world_file:={g.get('world_file', 'track.world')} -p spawn_x:={s.get('x', 0)}"
           f" -p spawn_y:={s.get('y', 0)} -p spawn_yaw:={s.get('yaw', 0)}"
-          " -p true_pose_topic:=/gazebo/_true_poses")
+          " -p true_pose_topic:=/gazebo/_true_poses"
+          # the GPS waypoints' true spots, drawn even when load_waypoints is off
+          + (f" -p waypoints_file:={w['config_file']}" if w.get('config_file') else ''))
 EOF
 )
 if [ -n "$world_args" ]; then

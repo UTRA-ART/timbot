@@ -168,6 +168,12 @@
         "/gazebo_world": {
           "visible": false
         },
+        "/gazebo_world/waypoints": {
+          "visible": true
+        },
+        "/waypoints": {
+          "visible": true
+        },
         "/robot_description": {
           "visible": false
         },

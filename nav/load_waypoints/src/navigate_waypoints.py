@@ -6,6 +6,8 @@ Loads GPS waypoints from a JSON file and navigates through them sequentially
 using Nav2. Coordinates with ramp_navigate for ramp crossing.
 
 Also handles quick restart of the nav2 nodes.
+
+Draws the waypoints on /waypoints for Foxglove/RViz (visualize_waypoints.py).
 """
 
 import rclpy
@@ -43,6 +45,8 @@ import sys
 import time
 import threading as th
 import utm
+
+from visualize_waypoints import WaypointVisualizer
 
 from std_srvs.srv import Trigger
 
@@ -146,6 +150,7 @@ class NavigateWaypoints(Node):
 
         # Publishers
         self.waypoint_pub = self.create_publisher(Bool, '/waypoint_int', 10)
+        self.waypoint_viz = WaypointVisualizer(self)
 
         # Subscribers
         self.ramp_naving_sub = self.create_subscription(
@@ -163,6 +168,7 @@ class NavigateWaypoints(Node):
         # Set initial waypoint index based on direction
         self.curr_waypoint_idx = 0 if self.start_direction == 1 else len(self.pose_queue) - 2
         self.get_logger().info(f'First goal index: {self.curr_waypoint_idx}, Total waypoints: {len(self.pose_queue)}')
+        self.waypoint_viz.set_waypoints(self.pose_queue, reverse=self.start_direction != 1)
 
     def _wait_for_future_no_spin(self, future, timeout_sec: float, label: str) -> bool:
         """Wait for a Future without nested spinning inside callbacks.
@@ -719,6 +725,7 @@ class NavigateWaypoints(Node):
         """Get the next waypoint pose and description, update index."""
         pose, description = self.pose_queue[self.curr_waypoint_idx]
         self.get_logger().info(f'Next Goal: {description} (idx {self.curr_waypoint_idx})')
+        self.waypoint_viz.set_current(self.curr_waypoint_idx)
 
         # Determine if we should ignore lidar (e.g., in certain segments)
         if self.curr_waypoint_idx == 3 and self.start_direction == 1:
@@ -838,6 +845,7 @@ class NavigateWaypoints(Node):
                     return "RETRY_SAME"
 
         # We only reach this point if the goal has finished (success or failure)
+        self.waypoint_viz.mark_reached(pose)
         if self.goal_result and self.goal_result.status == GoalStatus.STATUS_SUCCEEDED:
             self.get_logger().info(f"Successfully reached: {description}")
         else:
