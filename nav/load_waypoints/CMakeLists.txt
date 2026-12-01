@@ -42,6 +42,12 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+# Python modules imported by the nodes above (not executables)
+install(FILES
+  src/visualize_waypoints.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 # Install launch files
 install(DIRECTORY
   launch

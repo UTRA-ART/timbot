@@ -72,11 +72,21 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 - **Ground truth (opt-in):** hidden by default, since they can lag weaker computers.
   Tick them in the 3D panel's Topics list; hidden topics aren't downloaded at all.
   - `/gazebo_world`: walls, ramps and barrels, placed from the robot's spawn pose.
-  - `/gazebo_world/ground`: the textured pavement (the heaviest; 8.6 MB texture).
+  - `/gazebo_world/ground`: the textured pavement (the heaviest; 3 MB texture).
   - `/gazebo_world/ground_truth`: a green ghost of the robot at its true pose in Gazebo.
 
   Where the ghost and the grey robot separate, or the lidar/map is offset from the
   walls, the localization estimate is off by that much.
+- **GPS waypoints:** two layers, both shown by the starter layout.
+  - `/gazebo_world/waypoints`: green discs with poles, where the waypoints of the config's
+    `load_waypoints.config_file` truly are in the world (drawn even with `load_waypoints` off).
+  - `/waypoints`: spheres where the robot thinks they are: the goals it sends to Nav2, after the
+    GPS `utm -> map` transform. Orange = current goal, grey = reached, blue = still to come;
+    the line joins them in visiting order.
+
+  If the spheres sit off the discs, that's the GPS/datum/heading error (about 0.1 m in the sim).
+  `sim.yaml` runs `load_waypoints`, so the robot sets off for waypoint 1 on its own; sending
+  a nav goal from Foxglove stops the waypoint run.
 - **Camera:** an Image panel on `/zed_node/left/image` (needs `TIMBOT_CV=1`).
 
 ## Linux + NVIDIA GPU (optional)

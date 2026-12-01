@@ -54,3 +54,6 @@
 # Videos
 *.mp4
 *.mov
+
+# Local pavement/world build workspace (scripts, intermediates, backups); not committed
+gazebo_worlds/map_build/
