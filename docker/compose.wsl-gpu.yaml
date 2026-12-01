@@ -1,0 +1,15 @@
+# Windows (Docker Desktop, WSL2 backend) only: render Gazebo's sensors on your GPU.
+# Run from a WSL shell; any GPU with a WSL-capable Windows driver works (NVIDIA, AMD, Intel):
+#   docker compose -f compose.yaml -f docker/compose.wsl-gpu.yaml up dev
+# TIMBOT_GPU_NAME picks the adapter by name (default NVIDIA, e.g. TIMBOT_GPU_NAME=AMD).
+
+services:
+  dev:
+    environment:
+      TIMBOT_GPU: wsl
+      TIMBOT_GPU_NAME: ${TIMBOT_GPU_NAME:-NVIDIA}
+    devices:
+      - /dev/dxg
+    volumes:
+      # WSL's D3D12/DXCore libraries and the Windows GPU driver's Linux parts.
+      - /usr/lib/wsl:/usr/lib/wsl:ro

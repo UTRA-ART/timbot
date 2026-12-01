@@ -16,7 +16,10 @@
 # --- Global Settings ---
 sim: true
 use_topic_check: true  # Set to false to use blind delay_sec instead
-team_laptop: true
+team_laptop: false
+cv_enabled: false  # Master CV switch: runs lane_detection + depth_detection. false also
+                    # skips the ZED driver on real hardware, and forces lidar-based
+                    # ramp detection + lidar-only Cartographer.
 ramp_seg_using_lidar: true  # true = lidar publishes /ramp_seg, false = depth_detection publishes /ramp_seg
 
 # --- Launch Stages (order matters) ---
@@ -32,7 +35,7 @@ gazebo:
   world_file: track.world
   log_level: error
   delay_sec: 5.0
-  software_rendering: '0'
+  software_rendering: '1'
   expected_topics: []
 
 # --- Stage 1b: Robot Bringup (RSP, JSP, twist_mux) ---
@@ -47,7 +50,7 @@ robot_bringup:
 spawn:
   enabled: true
   log_level: error
-  x: "-19.5"
+  x: "-18.53"
   y: "0"
   z: "0.05"
   roll: "0"
@@ -72,6 +75,8 @@ odom_state:
   vertical_stddev: 0.0 # gps vertical error
   wait_for_datum: false # if this is set to true, then set datum, if false, set magnetic declination radians
   datum: [0.0, 0.0, 0.0]
+  publish_gps_fix: false # GPS waypoints are disabled in simulation when load_waypoints is false
+  gps_publish_rate: 0.0 # Do not generate dead-reckoned GPS in simulation
   magnetic_declination_radians: 0.0
   expected_topics:
     - /odometry/local
@@ -96,8 +101,7 @@ filter_lidar:
   expected_topics:
     - /scan_modified
 
-lane_detection:
-  enabled: true
+lane_detection:  # enabled by cv_enabled
   log_level: info
   lane_detection_mode: 1  # 0 = deep learning (YOLO), 1 = classical (HSV threshold)
   camera_fps: 10
@@ -118,8 +122,7 @@ lane_detection:
   # Normalized coordinates [x1, y1, x2, y2, ...] defining the rover's footprint
   roi_mask_points: [0.4, 1.0, 0.5, 0.6, 0.6, 0.6, 0.7, 1.0]
 
-depth_detection:
-  enabled: true
+depth_detection:  # enabled by cv_enabled
   log_level: info
   config_file: depth_detection.yaml
   delay_sec: 2.0
@@ -164,8 +167,9 @@ nav_stack:
 
 # --- Stage 9: Load Waypoints ---
 load_waypoints:
-  enabled: true
+  enabled: false
   config_file: sim_waypoints_fixed.json
+  gps_topic: /gps/fix
   log_level: error
   delay_sec: 2.0
   expected_topics: []

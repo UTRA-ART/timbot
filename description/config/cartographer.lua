@@ -22,7 +22,11 @@ options = {
   tracking_frame = "imu_link",
   published_frame = "odom",
   odom_frame = "odom",
-  publish_to_tf = true,-- publish map tf
+  -- ekf_global (odom.yaml) is the sole authority on map->odom TF; disabling
+  -- this keeps Cartographer's /tracked_pose topic (still published, see
+  -- publish_tracked_pose below) as the only path for its pose estimate,
+  -- instead of also broadcasting a second, uncoordinated map->odom on /tf.
+  publish_to_tf = false,
   provide_odom_frame = false,
   publish_tracked_pose = true,
   publish_frame_projected_to_2d = false,
@@ -32,7 +36,9 @@ options = {
   num_laser_scans = 1,
   num_multi_echo_laser_scans = 0,
   num_subdivisions_per_laser_scan = 1,
-  num_point_clouds = 2,
+  -- Set by timbot.launch.py from the `cv_enabled` master switch: 2 CV point
+  -- clouds (obstacle_points, lane_detections_cloud) when CV is on, 0 otherwise.
+  num_point_clouds = (os.getenv("TIMBOT_CV_ENABLED") == "true") and 2 or 0,
   lookup_transform_timeout_sec = 1.,
   submap_publish_period_sec = 0.3,
   pose_publish_period_sec = 5e-3,

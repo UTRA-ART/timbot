@@ -42,6 +42,8 @@ def launch_gazebo(config: dict, sim: bool, context: LaunchContext) -> list:
     gui = str(gazebo_cfg.get('gui', True)).lower()
     world_file = str(gazebo_cfg.get('world_file', 'track.world'))
     log_level = gazebo_cfg.get('log_level', 'info')
+    # '1' = CPU rendering (LIBGL_ALWAYS_SOFTWARE=1), '0' = GPU
+    software_rendering = str(gazebo_cfg.get('software_rendering', '1'))
 
     gazebo_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
@@ -52,6 +54,7 @@ def launch_gazebo(config: dict, sim: bool, context: LaunchContext) -> list:
             'gui': gui,
             'world_file': world_file,
             'log_level': log_level,
+            'software_rendering': software_rendering,
         }.items()
     )
     return [gazebo_launch]
@@ -148,7 +151,9 @@ def launch_odom_state(config: dict, sim: bool, context: LaunchContext) -> list:
         'horizontal_stddev': str(odom_cfg.get('horizontal_stddev', 3.0)),
         'vertical_stddev': str(odom_cfg.get('vertical_stddev', 4.0)),
         'wait_for_datum': str(odom_cfg.get('wait_for_datum', False)).lower(),
-        'magnetic_declination_radians': str(odom_cfg.get('magnetic_declination_radians', 0.0))
+        'magnetic_declination_radians': str(odom_cfg.get('magnetic_declination_radians', 0.0)),
+        'publish_gps_fix': str(odom_cfg.get('publish_gps_fix', True)).lower(),
+        'gps_publish_rate': str(odom_cfg.get('gps_publish_rate', 10.0)),
     }
     config_file = odom_cfg.get('config_file', '')
     if config_file:
@@ -348,6 +353,7 @@ def launch_load_waypoints(config: dict, sim: bool, context: LaunchContext) -> li
     config_file = wp_cfg.get('config_file', '')
     if config_file:
         launch_args['config_file'] = config_file
+    launch_args['gps_topic'] = wp_cfg.get('gps_topic', '/gps/fix')
 
     wp_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
@@ -475,6 +481,7 @@ def build_hardware_driver_stages(config: dict) -> list:
         zed_expected_topics,
         zed_delay_sec,
     )
+    cv_enabled = config.get('cv_enabled', True)
 
     use_new_imu = config.get('use_new_imu', False)
     new_imu_port = config.get('new_imu_port', '/dev/ttyACM1')
@@ -557,7 +564,7 @@ def build_hardware_driver_stages(config: dict) -> list:
         #     ['/scan_upper'],
         #     5.0,
         # ),
-        zed_stage,
+        *([zed_stage] if cv_enabled else []),
         (
             'Driver: RPi Sync',
             _hw_driver('motor_odom', 'odom_pub.launch.py'),
@@ -565,6 +572,9 @@ def build_hardware_driver_stages(config: dict) -> list:
             3.0,
         ),
     ]
+
+    if not cv_enabled:
+        print('[timbot_launch] cv_enabled: false -> skipping ZED camera driver', flush=True)
 
     return driver_stages
 
@@ -756,6 +766,17 @@ def orchestrate_launch(context: LaunchContext) -> list:
     use_topic_check = config.get('use_topic_check', True)
     team_laptop = config.get('team_laptop', False)
 
+    # Master CV switch: when false, force off every CV-dependent stage
+    # regardless of their individual `enabled` flags, and fall back to
+    # lidar-only localization / ramp detection.
+    cv_enabled = config.get('cv_enabled', False)
+    config['cv_enabled'] = cv_enabled
+    config.setdefault('lane_detection', {})['enabled'] = cv_enabled
+    config.setdefault('depth_detection', {})['enabled'] = cv_enabled
+    if not cv_enabled:
+        config['ramp_seg_using_lidar'] = True
+        print("[timbot_launch] cv_enabled: false -> lane_detection, depth_detection disabled; ramp_seg_using_lidar forced true", flush=True)
+
     # Ensure ROS Python nodes launched via /usr/bin/env python3 resolve against
     # the system interpreter expected by ROS Humble, not an active Conda env.
     python_path = os.environ.get('PATH', '')
@@ -763,7 +784,12 @@ def orchestrate_launch(context: LaunchContext) -> list:
         SetEnvironmentVariable(
             name='PATH',
             value=f"/usr/bin:{python_path}",
-        )
+        ),
+        # Read by description/config/cartographer.lua to size num_point_clouds.
+        SetEnvironmentVariable(
+            name='TIMBOT_CV_ENABLED',
+            value=str(cv_enabled).lower(),
+        ),
     ]
 
     laptop_env_vars = [
