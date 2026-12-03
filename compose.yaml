@@ -18,6 +18,9 @@ services:
     environment:
       TIMBOT_CONFIG: ${TIMBOT_CONFIG:-sim.yaml}
       TIMBOT_CV: ${TIMBOT_CV:-0}
+      TIMBOT_RANSAC_RAMP_DETECTOR: ${TIMBOT_RANSAC_RAMP_DETECTOR:-1}
+      TIMBOT_RAMP_DETECTOR_USE_LIDAR: ${TIMBOT_RAMP_DETECTOR_USE_LIDAR:-0}
+      TIMBOT_RAMP_DETECTOR_USE_LANE_DETECTION: ${TIMBOT_RAMP_DETECTOR_USE_LANE_DETECTION:-0}
       TIMBOT_LOG_LEVEL: ${TIMBOT_LOG_LEVEL:-}
       TIMBOT_WORLD: ${TIMBOT_WORLD:-1}
     # Run the checkout's entrypoint, so edits to it apply without rebuilding the image.

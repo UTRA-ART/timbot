@@ -189,6 +189,13 @@ lane_detection:  # enabled by cv_enabled
 depth_detection:  # enabled by cv_enabled
   log_level: info
   config_file: depth_detection.yaml
+  use_ransac_ramp_detector: true  # Set false to restore the legacy elevation-grid detector.
+  ramp_detector_use_lidar: false  # Reserved for future LiDAR input; currently unsupported.
+  ramp_detector_use_lane_detection: false  # Reserved for future lane-restricted/NN detection.
+  ransac_input_frame: optical  # The real-hardware relay publishes left_camera_link_optical coordinates.
+  ransac_min_width: 2.7  # Minimum width expected for the competition ramp (m).
+  ransac_max_length: 2.84  # Maximum visible ramp surface length for competition tuning (m).
+  ransac_max_rise: 0.385  # Maximum visible ramp rise for competition tuning (m).
   delay_sec: 2.0
   expected_topics:
     - /zed_node/left/obstacle_points

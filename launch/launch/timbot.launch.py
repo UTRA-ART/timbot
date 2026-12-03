@@ -246,6 +246,20 @@ def launch_depth_detection(config: dict, sim: bool, context: LaunchContext) -> l
             'log_level': log_level,
             'config_file': depth_cfg.get('config_file', 'depth_detection.yaml'),
             'ramp_seg_using_lidar': str(ramp_seg_using_lidar).lower(),
+            'use_ransac_ramp_detector': str(
+                depth_cfg.get('use_ransac_ramp_detector', True)
+            ).lower(),
+            'ramp_detector_use_lidar': str(
+                depth_cfg.get('ramp_detector_use_lidar', False)
+            ).lower(),
+            'ramp_detector_use_lane_detection': str(
+                depth_cfg.get('ramp_detector_use_lane_detection', False)
+            ).lower(),
+            'ransac_input_frame': str(depth_cfg.get('ransac_input_frame', 'optical')),
+            'ransac_min_width': str(depth_cfg.get('ransac_min_width', 2.7)),
+            'ransac_max_length': str(depth_cfg.get('ransac_max_length', 2.84)),
+            'ransac_max_rise': str(depth_cfg.get('ransac_max_rise', 0.385)),
+            'ransac_ground_x_max': str(depth_cfg.get('ransac_ground_x_max', 2.0)),
         }.items()
     )
 

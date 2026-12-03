@@ -20,7 +20,7 @@ team_laptop: false
 cv_enabled: false  # Master CV switch: runs lane_detection + depth_detection. false also
                     # skips the ZED driver on real hardware, and forces lidar-based
                     # ramp detection + lidar-only Cartographer.
-ramp_seg_using_lidar: true  # true = lidar publishes /ramp_seg, false = depth_detection publishes /ramp_seg
+ramp_seg_using_lidar: false  # true = lidar publishes /ramp_seg, false = depth_detection publishes /ramp_seg
 
 # --- Launch Stages (order matters) ---
 # Each stage runs sequentially. If use_topic_check is true, the next stage 
@@ -32,7 +32,7 @@ ramp_seg_using_lidar: true  # true = lidar publishes /ramp_seg, false = depth_de
 gazebo:
   enabled: true
   gui: true
-  world_file: track.world
+  world_file: ramp_track.world
   log_level: error
   delay_sec: 5.0
   software_rendering: '1'
@@ -50,8 +50,8 @@ robot_bringup:
 spawn:
   enabled: true
   log_level: error
-  x: "-18.53"
-  y: "0"
+  x: "-20.0"  # Align the rover with the ramp centerline at x = -20.
+  y: "-1.0"  # Start just before the ramp's lower end at approximately y = -0.17.
   z: "0.05"
   roll: "0"
   pitch: "0"
@@ -125,6 +125,14 @@ lane_detection:  # enabled by cv_enabled
 depth_detection:  # enabled by cv_enabled
   log_level: info
   config_file: depth_detection.yaml
+  use_ransac_ramp_detector: true  # Set false to restore the legacy elevation-grid detector.
+  ramp_detector_use_lidar: false  # Reserved for future LiDAR input; currently unsupported.
+  ramp_detector_use_lane_detection: false  # Reserved for future lane-restricted/NN detection.
+  ransac_input_frame: camera_link  # The Gazebo cloud contains pitched left_camera_link XYZ, not optical XYZ.
+  ransac_min_width: 1.8  # The ramp_track.world collider is 2.214 m wide; allow partial camera visibility.
+  ransac_max_length: 5.0  # Permit the longer visible segment of the simulated 6 m ramp.
+  ransac_max_rise: 0.8  # The simulated ramp rises about 0.76 m over its full length.
+  ransac_ground_x_max: 1.0  # Include enough near-field camera points for ground fitting; verified on a captured sim cloud.
   delay_sec: 2.0
   expected_topics:
     - /zed_node/left/obstacle_points

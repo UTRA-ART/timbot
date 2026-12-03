@@ -1,9 +1,53 @@
 /**:
   ros__parameters:
+    # Tune detector values here; sim.yaml and comp.yaml override selected settings per environment.
     input_topic: /zed_node/left/points_rviz
     filtered_topic: /zed_node/left/depth_points
     obstacle_topic: /zed_node/left/obstacle_points
     ramp_topic: /zed_node/left/ramp_points
+    # --- Detector options ---
+    use_ransac_ramp_detector: true # false selects the legacy detector.
+    ramp_detector_use_lidar: false # Reserved; LiDAR input is not implemented.
+    ramp_detector_use_lane_detection: false # Reserved; lane filtering is not implemented.
+    ransac_input_frame: optical # optical, camera_link, or level.
+
+    # --- Point-cloud region ---
+    ransac_x_min: 0.3 # Ignore points closer than this (m).
+    ransac_x_max: 5.0 # Ignore points farther than this (m).
+    ransac_y_max: 1.8 # Keep points within this distance left or right (m).
+    ransac_voxel: 0.05 # Grid size used to thin the cloud (m).
+    ransac_max_points: 20000 # Maximum points used for fitting.
+
+    # --- Ground fit ---
+    ransac_ground_x_max: 2.0 # Use ground points no farther ahead than this (m).
+    ransac_ground_band: 0.5 # Keep ground candidates with |z| below this (m).
+    ransac_ground_tol: 0.03 # Maximum distance from the ground plane (m).
+    ransac_ground_seed_tilt_deg: 3.0 # Maximum tilt for initial ground-plane guesses (degrees).
+    ransac_ground_max_tilt_deg: 10.0 # Reject ground fits tilted beyond this (degrees).
+    ransac_ground_iters: 100 # Number of ground-plane guesses to test.
+    ransac_ground_min_inliers: 200 # Minimum points needed to accept the ground fit.
+    ransac_ground_method: ransac # ransac fits the ground; fixed_z assumes z=0 is ground.
+
+    # --- Ramp plane fit ---
+    ransac_cand_h_min: 0.03 # Ignore points closer to the ground than this (m).
+    ransac_cand_h_max: 1.2 # Ignore points higher above ground than this (m).
+    ransac_tol_base: 0.02 # Base distance allowed from the ramp plane (m).
+    ransac_tol_range_coef: 0.0008 # Add this times distance squared to plane tolerance (1/m).
+    ransac_ramp_iters: 300 # Number of ramp-plane guesses to test.
+
+    # --- Accepted ramp size and direction ---
+    ransac_min_incline_deg: 5.0 # Smallest ramp slope to accept (degrees).
+    ransac_max_incline_deg: 10.0 # Largest ramp slope to accept (degrees).
+    ransac_max_yaw_deg: 45.0 # Maximum uphill direction away from forward (degrees).
+    ransac_min_inliers: 150 # Minimum points needed on the ramp plane.
+    ransac_min_length: 1.0 # Minimum visible ramp length (m).
+    ransac_max_length: 2.84 # Maximum visible ramp length (m).
+    ransac_min_width: 2.7 # Minimum ramp width to accept (m).
+    ransac_max_width: 3.35 # Maximum ramp width to accept (m).
+    ransac_min_rise: 0.06 # Minimum visible ramp rise (m).
+    ransac_max_rise: 0.385 # Maximum visible ramp rise (m).
+    ransac_min_fill: 0.5 # Required fraction of 25 cm grid cells with points (0-1).
+    ransac_seed: 0 # Keep fixed for repeatable results.
     filter_by_roi: true
     min_forward: 0.3
     max_forward: 6.0
@@ -16,10 +60,10 @@
     height_filter_slope: 0.015
     height_filter_start_distance: 1.0
     height_filter_max_extra: 0.10
-    camera_pitch_deg: 25.0
-    camera_offset_x: 0.222173
-    camera_offset_y: 0.061524
-    camera_offset_z: 0.71
+    camera_pitch_deg: 25.0 # Camera's downward pitch (degrees).
+    camera_offset_x: 0.222173 # Camera position forward from base (m).
+    camera_offset_y: 0.061524 # Camera position left from base (m).
+    camera_offset_z: 0.71 # Camera height above base (m).
     voxel_downsample_obstacles: true
     voxel_size: 0.1
     cluster_obstacles: true

@@ -3,6 +3,9 @@
 # Foxglove bridge, then the sim. Options (environment variables):
 #   TIMBOT_CONFIG=<file>  launch config in launch/config/ (default sim.yaml, run headless)
 #   TIMBOT_CV=1           simulated ZED camera + lane/depth detection (heavy without a GPU)
+#   TIMBOT_RANSAC_RAMP_DETECTOR=0  use the legacy elevation-grid ramp detector instead
+#   TIMBOT_RAMP_DETECTOR_USE_LIDAR=1  reserved; LiDAR input is not implemented yet
+#   TIMBOT_RAMP_DETECTOR_USE_LANE_DETECTION=1  reserved; lane-restricted RANSAC is not implemented yet
 #   TIMBOT_LOG_LEVEL=<l>  set every stage's log_level (debug|info|warn|error), e.g. to
 #                         see node logs in Foxglove's Log panel (/rosout)
 #   TIMBOT_WORLD=0        don't publish the Gazebo world's scenery (/gazebo_world*)
@@ -30,6 +33,19 @@ cp "$share/${TIMBOT_CONFIG:-sim.yaml}" "$CONFIG"
 # Headless: Gazebo server only (sensors still render offscreen), and Foxglove instead of RViz.
 sed -i -e "s/^  gui: true/  gui: false/" -e "/^rviz:/,/^[^ ]/ s/^  enabled: true/  enabled: false/" "$CONFIG"
 [ "${TIMBOT_CV:-0}" = 1 ] && sed -i "s/^cv_enabled: false/cv_enabled: true/" "$CONFIG"
+for setting in \
+    "use_ransac_ramp_detector:${TIMBOT_RANSAC_RAMP_DETECTOR:-1}" \
+    "ramp_detector_use_lidar:${TIMBOT_RAMP_DETECTOR_USE_LIDAR:-0}" \
+    "ramp_detector_use_lane_detection:${TIMBOT_RAMP_DETECTOR_USE_LANE_DETECTION:-0}"; do
+    key=${setting%%:*}
+    value=${setting#*:}
+    case "$value" in
+        1|true|TRUE) value=true ;;
+        0|false|FALSE) value=false ;;
+        *) echo "Invalid boolean for ${key}: '${value}' (use 1/0 or true/false)." >&2; exit 1 ;;
+    esac
+    sed -i -E "s/^  ${key}:.*/  ${key}: ${value}/" "$CONFIG"
+done
 if [ -n "${TIMBOT_LOG_LEVEL:-}" ]; then
     case "$TIMBOT_LOG_LEVEL" in
         debug|info|warn|error) ;;

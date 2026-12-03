@@ -2,6 +2,7 @@
 
 import math
 import os
+from dataclasses import fields, replace
 
 # numpy's OpenBLAS otherwise keeps a busy-waiting thread per core after each
 # matrix operation; this node's arrays are far too small to gain from threads.
@@ -19,6 +20,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 from sensor_msgs.msg import PointCloud2  # noqa: E402
 from sensor_msgs_py import point_cloud2  # noqa: E402
 from std_msgs.msg import Header  # noqa: E402
+from Ransac_based import RampParams, detect_ramp  # noqa: E402
 
 EMPTY_XYZ = np.zeros((0, 3), np.float64)
 
@@ -47,6 +49,13 @@ class PointCloudRVizFilter(Node):
 
         # Whether to forward ramp detections to /ramp_seg (false = use this node, true = use lidar)
         self.declare_parameter('ramp_seg_using_lidar', False)
+        self.declare_parameter('use_ransac_ramp_detector', False)
+        self.declare_parameter('ramp_detector_use_lidar', False)
+        self.declare_parameter('ramp_detector_use_lane_detection', False)
+        self.declare_parameter('ransac_input_frame', 'optical')
+        default_ransac_params = RampParams()
+        for param in fields(RampParams):
+            self.declare_parameter(f'ransac_{param.name}', getattr(default_ransac_params, param.name))
 
         # Shared filtering parameters (match depth_to_pointcloud)
         self.declare_parameter('filter_by_roi', True)
@@ -96,6 +105,28 @@ class PointCloudRVizFilter(Node):
         self.obstacle_topic = self.get_parameter('obstacle_topic').value
         self.ramp_topic = self.get_parameter('ramp_topic').value
         self.ramp_seg_using_lidar = bool(self.get_parameter('ramp_seg_using_lidar').value)
+        self.use_ransac_ramp_detector = bool(self.get_parameter('use_ransac_ramp_detector').value)
+        self.ramp_detector_use_lidar = bool(self.get_parameter('ramp_detector_use_lidar').value)
+        self.ramp_detector_use_lane_detection = bool(
+            self.get_parameter('ramp_detector_use_lane_detection').value
+        )
+        self.ransac_input_frame = str(self.get_parameter('ransac_input_frame').value)
+        if self.ransac_input_frame not in ('optical', 'camera_link', 'level'):
+            raise ValueError(
+                "ransac_input_frame must be 'optical', 'camera_link', or 'level'"
+            )
+        self.ransac_params = RampParams(**{
+            param.name: self.get_parameter(f'ransac_{param.name}').value
+            for param in fields(RampParams)
+        })
+        if self.ramp_detector_use_lidar:
+            self.get_logger().warning(
+                'ramp_detector_use_lidar is reserved but not implemented; using the point-cloud input'
+            )
+        if self.ramp_detector_use_lane_detection:
+            self.get_logger().warning(
+                'ramp_detector_use_lane_detection is reserved but not implemented; using the full point cloud'
+            )
 
         self.filter_by_roi = bool(self.get_parameter('filter_by_roi').value)
         self.min_forward = float(self.get_parameter('min_forward').value)
@@ -171,6 +202,27 @@ class PointCloudRVizFilter(Node):
         )
 
     def parameters_callback(self, params):
+        ransac_names = {param.name for param in fields(RampParams)}
+        ransac_updates = {}
+        for param in params:
+            if param.name.startswith('ransac_') and param.name != 'ransac_input_frame':
+                param_name = param.name.removeprefix('ransac_')
+                if param_name not in ransac_names:
+                    return SetParametersResult(
+                        successful=False,
+                        reason=f'unknown RANSAC parameter: {param.name}',
+                    )
+                ransac_updates[param_name] = param.value
+        updated_ransac_params = self.ransac_params
+        if ransac_updates:
+            try:
+                updated_ransac_params = replace(self.ransac_params, **ransac_updates)
+            except (TypeError, ValueError) as exc:
+                return SetParametersResult(
+                    successful=False,
+                    reason=f'invalid RANSAC parameter update: {exc}',
+                )
+
         for param in params:
             name = param.name
             value = param.value
@@ -186,6 +238,29 @@ class PointCloudRVizFilter(Node):
                     setattr(self, name, bool(value))
                 elif name == 'ramp_seg_using_lidar':
                     self.ramp_seg_using_lidar = bool(value)
+                elif name == 'use_ransac_ramp_detector':
+                    self.use_ransac_ramp_detector = bool(value)
+                elif name == 'ramp_detector_use_lidar':
+                    self.ramp_detector_use_lidar = bool(value)
+                    if self.ramp_detector_use_lidar:
+                        self.get_logger().warning(
+                            'ramp_detector_use_lidar is reserved but not implemented; using the point-cloud input'
+                        )
+                elif name == 'ramp_detector_use_lane_detection':
+                    self.ramp_detector_use_lane_detection = bool(value)
+                    if self.ramp_detector_use_lane_detection:
+                        self.get_logger().warning(
+                            'ramp_detector_use_lane_detection is reserved but not implemented; using the full point cloud'
+                        )
+                elif name == 'ransac_input_frame':
+                    if value not in ('optical', 'camera_link', 'level'):
+                        return SetParametersResult(
+                            successful=False,
+                            reason="ransac_input_frame must be 'optical', 'camera_link', or 'level'",
+                        )
+                    self.ransac_input_frame = value
+                elif name.startswith('ransac_'):
+                    continue
                 elif name in (
                     'min_forward',
                     'max_forward',
@@ -246,6 +321,7 @@ class PointCloudRVizFilter(Node):
             except (TypeError, ValueError) as exc:
                 return SetParametersResult(successful=False, reason=f'invalid {name}: {exc}')
 
+        self.ransac_params = updated_ransac_params
         return SetParametersResult(successful=True)
 
     # Points are (N, 3) float64 arrays (x forward, y lateral, z height) throughout,
@@ -262,6 +338,54 @@ class PointCloudRVizFilter(Node):
         ) * self.height_filter_slope
         extra_height = np.minimum(extra_height, self.height_filter_max_extra)
         return self.min_height + extra_height
+
+    def optical_to_ransac_frame(self, points: np.ndarray) -> np.ndarray:
+        """Convert optical camera coordinates into level forward/left/up coordinates."""
+        x_optical, y_optical, z_optical = points.T
+        pitch_cos = self.cos_pitch
+        pitch_sin = self.sin_pitch
+        return np.column_stack((
+            pitch_cos * z_optical - pitch_sin * y_optical + self.camera_offset_x,
+            -x_optical + self.camera_offset_y,
+            -pitch_sin * z_optical - pitch_cos * y_optical + self.camera_offset_z,
+        ))
+
+    def ransac_frame_to_optical(self, points: np.ndarray) -> np.ndarray:
+        """Convert RANSAC forward/left/up coordinates back to the camera frame."""
+        x_base = points[:, 0] - self.camera_offset_x
+        y_base = points[:, 1] - self.camera_offset_y
+        z_base = points[:, 2] - self.camera_offset_z
+        pitch_cos = self.cos_pitch
+        pitch_sin = self.sin_pitch
+        return np.column_stack((
+            -y_base,
+            -pitch_sin * x_base - pitch_cos * z_base,
+            pitch_cos * x_base - pitch_sin * z_base,
+        ))
+
+    def camera_link_to_ransac_frame(self, points: np.ndarray) -> np.ndarray:
+        """Level the pitched left_camera_link coordinates into forward/left/up."""
+        x_camera, y_camera, z_camera = points.T
+        pitch_cos = self.cos_pitch
+        pitch_sin = self.sin_pitch
+        return np.column_stack((
+            pitch_cos * x_camera + pitch_sin * z_camera + self.camera_offset_x,
+            y_camera + self.camera_offset_y,
+            -pitch_sin * x_camera + pitch_cos * z_camera + self.camera_offset_z,
+        ))
+
+    def ransac_frame_to_camera_link(self, points: np.ndarray) -> np.ndarray:
+        """Convert level forward/left/up coordinates back to left_camera_link."""
+        x_base = points[:, 0] - self.camera_offset_x
+        y_base = points[:, 1] - self.camera_offset_y
+        z_base = points[:, 2] - self.camera_offset_z
+        pitch_cos = self.cos_pitch
+        pitch_sin = self.sin_pitch
+        return np.column_stack((
+            pitch_cos * x_base - pitch_sin * z_base,
+            y_base,
+            pitch_sin * x_base + pitch_cos * z_base,
+        ))
 
     def voxel_downsample(self, points: np.ndarray) -> np.ndarray:
         """Keep the first point (in input order) of every voxel_size cube."""
@@ -491,22 +615,59 @@ class PointCloudRVizFilter(Node):
         cloud_obstacles = point_cloud2.create_cloud_xyz32(header, obstacles.astype(np.float32))
         self.pub_obstacles.publish(cloud_obstacles)
 
-        ramp_points = self.detect_ramp_points_from_elevation_grid(terrain_points)
+        detection = None
+        if self.use_ransac_ramp_detector:
+            if self.ransac_input_frame == 'optical':
+                detector_input = self.optical_to_ransac_frame(terrain_points)
+            elif self.ransac_input_frame == 'camera_link':
+                detector_input = self.camera_link_to_ransac_frame(terrain_points)
+            else:
+                detector_input = terrain_points
+            detection = detect_ramp(detector_input, self.ransac_params)
+            if detection is None:
+                ramp_points = EMPTY_XYZ
+            elif self.ransac_input_frame == 'optical':
+                ramp_points = self.ransac_frame_to_optical(detection.points)
+            elif self.ransac_input_frame == 'camera_link':
+                ramp_points = self.ransac_frame_to_camera_link(detection.points)
+            else:
+                ramp_points = detection.points
+        else:
+            ramp_points = self.detect_ramp_points_from_elevation_grid(terrain_points)
         cloud_ramps = point_cloud2.create_cloud_xyz32(header, ramp_points.astype(np.float32))
         self.pub_ramps.publish(cloud_ramps)
 
-        if not self.ramp_seg_using_lidar and len(ramp_points):
-            ramp_msg = PoseArray()
-            ramp_msg.header.stamp = self.get_clock().now().to_msg()
-            ramp_msg.header.frame_id = msg.header.frame_id
-            for x, y, z in ramp_points.tolist():
-                pose = Pose()
-                pose.position.x = x
-                pose.position.y = y
-                pose.position.z = z
-                pose.orientation.w = 1.0
-                ramp_msg.poses.append(pose)
-            self.pub_ramp_seg.publish(ramp_msg)
+        if not self.ramp_seg_using_lidar:
+            if self.use_ransac_ramp_detector:
+                if detection is not None:
+                    ramp_msg = PoseArray()
+                    ramp_msg.header.stamp = self.get_clock().now().to_msg()
+                    ramp_msg.header.frame_id = msg.header.frame_id
+                    ramp_ends = np.vstack((detection.front, detection.back))
+                    if self.ransac_input_frame == 'optical':
+                        ramp_ends = self.ransac_frame_to_optical(ramp_ends)
+                    elif self.ransac_input_frame == 'camera_link':
+                        ramp_ends = self.ransac_frame_to_camera_link(ramp_ends)
+                    for point in ramp_ends:
+                        pose = Pose()
+                        pose.position.x = float(point[0])
+                        pose.position.y = float(point[1])
+                        pose.position.z = float(point[2])
+                        pose.orientation.w = 1.0
+                        ramp_msg.poses.append(pose)
+                    self.pub_ramp_seg.publish(ramp_msg)
+            elif len(ramp_points):
+                ramp_msg = PoseArray()
+                ramp_msg.header.stamp = self.get_clock().now().to_msg()
+                ramp_msg.header.frame_id = msg.header.frame_id
+                for x, y, z in ramp_points.tolist():
+                    pose = Pose()
+                    pose.position.x = x
+                    pose.position.y = y
+                    pose.position.z = z
+                    pose.orientation.w = 1.0
+                    ramp_msg.poses.append(pose)
+                self.pub_ramp_seg.publish(ramp_msg)
 
 def main(args=None):
     rclpy.init(args=args)
