@@ -12,7 +12,8 @@ local_costmap:
       always_send_full_costmap: true
       track_unknown_space: false
 
-      footprint: "[ [0.5, 0.46], [0.5, -0.46], [-0.5, -0.46], [-0.5, 0.46] ]"
+      # Relative to base_link (the drive axle); shifted 0.2573 m back when base_link moved there
+      footprint: "[ [0.2427, 0.46], [0.2427, -0.46], [-0.7573, -0.46], [-0.7573, 0.46] ]"
       footprint_padding: 0.10
 
       # Plugin definitions (note the new plugin syntax)
@@ -125,7 +126,8 @@ global_costmap:
       
       resolution: 0.05   # Optional, set if not defined elsewhere
 
-      footprint: "[ [0.57, 0.32], [0.57, -0.32], [-0.54, -0.32], [-0.54, 0.32] ]"
+      # Relative to base_link (the drive axle); shifted 0.2573 m back when base_link moved there
+      footprint: "[ [0.3127, 0.32], [0.3127, -0.32], [-0.7973, -0.32], [-0.7973, 0.32] ]"
       footprint_padding: 0.08
 
       # Declare which costmap layers to load

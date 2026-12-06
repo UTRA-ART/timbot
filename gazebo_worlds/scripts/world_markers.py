@@ -64,14 +64,14 @@ WGS84_A, WGS84_E2 = 6378137.0, 6.69437999014e-3
 LOWPOLY = 'package://description/rover_model/meshes/lowpoly/{}.STL'
 # Low-poly robot parts: (link, xyz offset from base_link, pitch), offsets summed
 # from the URDF's joints (the ghost has no TF frames of its own, so it needs them).
-ROBOT_PARTS = [('chassis_link', (0.2573, 0.0, 0.1301), 0.0),
-               ('left_wheel_link', (0.2573, 0.3372, 0.1301), 0.0),
-               ('right_wheel_link', (0.2573, -0.3372, 0.1301), 0.0),
-               ('caster_link', (-0.4157, 0.0, 0.2003), 0.0),
-               ('stand_link', (0.1305, 0.0, 0.7849), 0.0),
-               ('zed_link', (0.2041, 0.0, 0.8449), 0.4712389),
-               ('top_lidar_link', (0.4665, 0.0005, 0.4771), 0.0),
-               ('bottom_lidar_link', (0.5108, 0.0, 0.2739), 0.0)]
+ROBOT_PARTS = [('chassis_link', (0.0, 0.0, 0.1301), 0.0),
+               ('left_wheel_link', (0.0, 0.3372, 0.1301), 0.0),
+               ('right_wheel_link', (0.0, -0.3372, 0.1301), 0.0),
+               ('caster_link', (-0.673, 0.0, 0.2003), 0.0),
+               ('stand_link', (-0.1268, 0.0, 0.7849), 0.0),
+               ('zed_link', (-0.0532, 0.0, 0.8449), 0.4712389),
+               ('top_lidar_link', (0.2092, 0.0005, 0.4771), 0.0),
+               ('bottom_lidar_link', (0.2535, 0.0, 0.2739), 0.0)]
 
 
 def robot_markers(ns, rgba, base=None):
