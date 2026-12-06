@@ -40,14 +40,14 @@
           <geometry>
             <plane>
               <normal>0 0 1</normal>
-              <size>49.16 55.04</size>
+              <size>50.888 57</size>
             </plane>
           </geometry>
           <surface>
             <friction>
               <ode>
-                <mu>100</mu>
-                <mu2>50</mu2>
+                <mu>1</mu>
+                <mu2>1</mu2>
               </ode>
             </friction>
           </surface>
@@ -57,7 +57,7 @@
           <geometry>
             <plane>
               <normal>0 0 1</normal>
-              <size>49.16 55.04</size>
+              <size>50.888 57</size>
             </plane>
           </geometry>
           <material>

@@ -30,7 +30,7 @@ ros2 launch gazebo_worlds load_igvc_full.launch.py
 - `ramp_track.world`: `track.world` shifted so the usual spawn pose lands on the North Start/Finish line (lane centre, facing south), with the ramp 2.9 m ahead: the course's real ramp, approached in the course direction. Just set `world_file: ramp_track.world`; the spawn in `sim.yaml` stays the same. The GPS origin moves with the course, so the GPS waypoints still match.
 - `empty.world`: only `track.world`'s ground plane (same pavement, size and GPS origin), no objects.
 
-- `IGVC_pavement.png`: 2027 AutoNav course (rules map, page 11) on asphalt: 4" white lane lines, barrels, No Man's Land obstacles, waypoints, ramp and start/finish markers. 6145 x 6880 px = 49.16 x 55.04 m (125 px/m), scaled so the course loop is 500 ft.
+- `IGVC_pavement.png`: 2027 AutoNav course (rules map, page 11) on asphalt: 4" white lane lines, barrels, No Man's Land obstacles, waypoints, ramp and start/finish markers. 6361 x 7125 px = 50.89 x 57.00 m (125 px/m), scaled so the course loop is 520 ft (see map_build/README.md, "Scale").
 - `IGVC_pavement_raw.png`: the same asphalt with only the 4" white lane lines — the real course's only ground markings (same size/scale, drop-in swap if the other drawings interfere with CV).
 - `IGVC_pavement_original.png`: the rules map as extracted from the PDF (source for the above).
 

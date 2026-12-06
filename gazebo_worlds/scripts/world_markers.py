@@ -2,8 +2,8 @@
 """Publish a Gazebo .world file's static scenery as markers, for Foxglove/RViz.
 
 Reads the SDF and publishes two latched MarkerArrays:
-  /gazebo_world         boxes and cylinders as-is, and mesh visuals (e.g. the
-                        construction barrels) as their collision shape
+  /gazebo_world         boxes and cylinders as-is, and mesh visuals as their
+                        collision shape
   /gazebo_world/ground  the ground plane; the IGVC pavement as a textured mesh
                         (worlds/pavement_plane.dae, the heaviest part to render)
 Viewers can hide either topic in Foxglove/RViz; a hidden topic isn't sent.
@@ -185,7 +185,7 @@ class WorldMarkers(Node):
         # The launch configs store the spawn pose as strings, so accept any type.
         any_type = ParameterDescriptor(dynamic_typing=True)
         spawn = [float(self.declare_parameter(n, d, any_type).value)
-                 for n, d in (('spawn_x', 19.02), ('spawn_y', -5.24), ('spawn_yaw', -1.5708))]
+                 for n, d in (('spawn_x', 19.78), ('spawn_y', -5.45), ('spawn_yaw', -1.5708))]
         if not os.path.isabs(world):
             world = os.path.join(get_package_share_directory('gazebo_worlds'), 'worlds', world)
 
