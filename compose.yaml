@@ -2,7 +2,7 @@
 #   docker compose up dev  pulls the dependency image (or builds it locally), mounts your
 #                          checkout, and runs colcon build on every start
 # Options: TIMBOT_CV=1 docker compose up dev   (also TIMBOT_CONFIG=<file>, TIMBOT_LOG_LEVEL=info, TIMBOT_WORLD=0,
-#          TIMBOT_TAG=<tag> to pull another published image)
+#          TIMBOT_LOCALIZATION=slam, TIMBOT_TAG=<tag> to pull another published image)
 # Linux + NVIDIA GPU: add  -f compose.yaml -f docker/compose.gpu.yaml  after "docker compose".
 
 services:
@@ -20,6 +20,7 @@ services:
       TIMBOT_CV: ${TIMBOT_CV:-0}
       TIMBOT_LOG_LEVEL: ${TIMBOT_LOG_LEVEL:-}
       TIMBOT_WORLD: ${TIMBOT_WORLD:-1}
+      TIMBOT_LOCALIZATION: ${TIMBOT_LOCALIZATION:-}
     # Run the checkout's entrypoint, so edits to it apply without rebuilding the image.
     entrypoint: ["bash", "/ws/src/timbot/docker/start_sim.sh"]
     volumes:

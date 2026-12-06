@@ -20,6 +20,10 @@ team_laptop: false
 cv_enabled: false  # Master CV switch: runs lane_detection + depth_detection. false also
                     # skips the ZED driver on real hardware, and forces lidar-based
                     # ramp detection + lidar-only Cartographer.
+# Where the robot's pose comes from: slam (EKFs + Cartographer, as on the rover), odometry
+# (ekf_local only, map = odom) or ground_truth (sim only: Gazebo's true pose, to test planning
+# and control without localization error; the docker sim's default, see TIMBOT_LOCALIZATION)
+localization: slam
 ramp_seg_using_lidar: true  # true = lidar publishes /ramp_seg, false = depth_detection publishes /ramp_seg
 
 # --- Launch Stages (order matters) ---
@@ -132,7 +136,7 @@ depth_detection:  # enabled by cv_enabled
 
 # --- Stage 5: Cartographer (SLAM) ---
 cartographer:
-  enabled: true
+  enabled: true  # only runs with localization: slam
   config_file: cartographer.lua
   log_level: error
   delay_sec: 5.0

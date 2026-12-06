@@ -1,6 +1,7 @@
 from launch import LaunchDescription, LaunchContext
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument, TimerAction, OpaqueFunction
+from launch.conditions import LaunchConfigurationEquals, LaunchConfigurationNotEquals
 from launch.substitutions import LaunchConfiguration, PythonExpression, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
 from ament_index_python.packages import get_package_share_directory
@@ -76,11 +77,22 @@ def generate_launch_description():
         FindPackageShare('odom_state'), 'config', LaunchConfiguration('config_file')
     ])
 
+    # localization (see launch/config/sim.yaml): slam runs both EKFs + Cartographer; odometry only
+    # ekf_local, with map = odom; ground_truth (sim) replaces ekf_local with Gazebo's true pose
+    localization_arg = DeclareLaunchArgument(
+        'localization',
+        default_value='slam',
+        description='slam | odometry | ground_truth (sim only)'
+    )
+    spawn_args = [DeclareLaunchArgument(n, default_value='0.0', description='spawn pose (ground_truth map origin)')
+                  for n in ('spawn_x', 'spawn_y', 'spawn_yaw')]
+
     # 4. Nodes
     # Each node loads from the combined odom.yaml; node name matches the YAML key
     # so ROS2 automatically picks the correct section.
     
     ekf_local = Node(
+        condition=LaunchConfigurationNotEquals('localization', 'ground_truth'),
         package='robot_localization',
         executable='ekf_node',
         name='ekf_local',
@@ -98,7 +110,40 @@ def generate_launch_description():
         ]
     )
 
+    map_odom_identity = Node(
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        name='map_odom_identity',
+        output='screen',
+        arguments=['--frame-id', 'map', '--child-frame-id', 'odom'],
+        parameters=[{'use_sim_time': use_sim_time}],
+        condition=LaunchConfigurationNotEquals('localization', 'slam')
+    )
+    # Gazebo's true model poses (all our worlds are named "default")
+    true_pose_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='ground_truth_bridge',
+        output='screen',
+        arguments=['/world/default/dynamic_pose/info@tf2_msgs/msg/TFMessage[ignition.msgs.Pose_V'],
+        parameters=[{'use_sim_time': use_sim_time}],
+        condition=LaunchConfigurationEquals('localization', 'ground_truth')
+    )
+    ground_truth_odom = Node(
+        package='odom_state',
+        executable='ground_truth_odom.py',
+        name='ground_truth_odom',
+        output='screen',
+        arguments=['--ros-args', '--log-level', log_level],
+        parameters=[{'use_sim_time': use_sim_time,
+                     'spawn_x': LaunchConfiguration('spawn_x'),
+                     'spawn_y': LaunchConfiguration('spawn_y'),
+                     'spawn_yaw': LaunchConfiguration('spawn_yaw')}],
+        condition=LaunchConfigurationEquals('localization', 'ground_truth')
+    )
+
     ekf_global = Node(
+        condition=LaunchConfigurationEquals('localization', 'slam'),
         package='robot_localization',
         executable='ekf_node',
         name='ekf_global',
@@ -135,6 +180,7 @@ def generate_launch_description():
     )
 
     pose_relay = Node(
+        condition=LaunchConfigurationEquals('localization', 'slam'),
         package='odom_state',
         executable='pose_relay.py',
         name='pose_relay',
@@ -168,6 +214,11 @@ def generate_launch_description():
         publish_gps_fix_arg,
         gps_publish_rate_arg,
         log_level_arg,
+        localization_arg,
+        *spawn_args,
+        map_odom_identity,
+        true_pose_bridge,
+        ground_truth_odom,
         ekf_local,
         pose_relay,
         gps_cov_relay,

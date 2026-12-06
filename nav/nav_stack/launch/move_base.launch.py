@@ -43,14 +43,24 @@ def generate_launch_description():
     )
     log_level = LaunchConfiguration('log_level')
 
+    use_map_arg = DeclareLaunchArgument(
+        'use_map',
+        default_value='true',
+        description='false: nothing publishes /map (localization odometry or ground_truth)'
+    )
+
     # Get package directory
     pkg_dir = get_package_share_directory('nav_stack')
     config_dir = os.path.join(pkg_dir, 'config')
 
-    # Nav2 parameter file — use PathJoinSubstitution so config_file arg is resolved at launch time
-    nav2_params_configured = PathJoinSubstitution([
-        FindPackageShare('nav_stack'), 'config', LaunchConfiguration('config_file')
-    ])
+    # Nav2 parameter file; without a /map, turn off the global costmap's static layer
+    nav2_params_configured = RewrittenYaml(
+        source_file=PathJoinSubstitution([FindPackageShare('nav_stack'), 'config', LaunchConfiguration('config_file')]),
+        root_key='',
+        param_rewrites={
+            'global_costmap.global_costmap.ros__parameters.static_layer.enabled': LaunchConfiguration('use_map'),
+        },
+        convert_types=True)
 
     #allow type conversion
     # nav2_params_configured = ParameterFile(
@@ -148,6 +158,7 @@ def generate_launch_description():
         use_sim_time_arg,      # Declares launch argument for simulation time
         config_file_arg,       # Declares config file argument
         log_level_arg,         # Declares log_level argument
+        use_map_arg,
         planner_node,         # Global planner (includes global costmap)
         controller_node,      # Local controller/planner (includes local costmap)
         behavior_server_node, # Behavior server for recovery behaviors
