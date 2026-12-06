@@ -31,6 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-foxglove-bridge \
         ros-humble-topic-tools \
         ros-humble-rmw-cyclonedds-cpp \
+        ros-humble-laser-geometry \
         python3-pip python3-scipy \
         xvfb libgl1-mesa-dri \
         git \
