@@ -1,0 +1,36 @@
+{
+    "start_direction": "north",
+    "laps": 1,
+    "clockwise": true,
+    "add_corners": false,
+    "waypoints": [
+        {
+            "id": 0,
+            "latitude": -0.000141316774,
+            "longitude": -0.000159567744,
+            "description": "South (Gazebo -17.76, -15.63)",
+            "frame_id": "map"
+        },
+        {
+            "id": 1,
+            "latitude": -1.4876878e-05,
+            "longitude": -0.000167374104,
+            "description": "South Mid (Gazebo -18.63, -1.65)",
+            "frame_id": "map"
+        },
+        {
+            "id": 2,
+            "latitude": 2.5069122e-05,
+            "longitude": -0.000165164248,
+            "description": "North Mid (Gazebo -18.39, 2.77)",
+            "frame_id": "map"
+        },
+        {
+            "id": 3,
+            "latitude": 0.000149121483,
+            "longitude": -0.00016240642,
+            "description": "North (Gazebo -18.08, 16.49)",
+            "frame_id": "map"
+        }
+    ]
+}

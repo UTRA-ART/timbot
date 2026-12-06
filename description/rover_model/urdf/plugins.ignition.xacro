@@ -8,9 +8,13 @@
     <!-- These plugins work with Ignition Gazebo (Fortress) instead of Gazebo Classic -->
 
     <!-- CRITICAL: Sensors system plugin - required for all sensors to work -->
+    <!-- Render engine: ogre2 with the camera (ogre freezes rendering depth on Apple Silicon and
+         is slower for the RGB-D camera), ogre without it (ogre2's 360-degree gpu_lidar costs
+         ~0.9 CPU cores per lidar under software rendering, vs ~1 core total for ogre). -->
     <gazebo>
         <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
-            <render_engine>ogre</render_engine>
+            <xacro:if value="$(arg enable_camera)"><render_engine>ogre2</render_engine></xacro:if>
+            <xacro:unless value="$(arg enable_camera)"><render_engine>ogre</render_engine></xacro:unless>
         </plugin>
     </gazebo>
 

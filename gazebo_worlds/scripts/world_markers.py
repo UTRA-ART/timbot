@@ -2,8 +2,8 @@
 """Publish a Gazebo .world file's static scenery as markers, for Foxglove/RViz.
 
 Reads the SDF and publishes two latched MarkerArrays:
-  /gazebo_world         boxes and cylinders as-is, and mesh visuals (e.g. the
-                        construction barrels) as their collision shape
+  /gazebo_world         boxes and cylinders as-is, and mesh visuals as their
+                        collision shape
   /gazebo_world/ground  the ground plane; the IGVC pavement as a textured mesh
                         (worlds/pavement_plane.dae, the heaviest part to render)
 Viewers can hide either topic in Foxglove/RViz; a hidden topic isn't sent.
@@ -21,10 +21,19 @@ the robot's true pose on /gazebo_world/ground_truth (in gazebo_world, 20 Hz).
 Where the two robots separate, the localization estimate is off. Gazebo's pose
 list is only read while something (e.g. Foxglove) subscribes to the ghost.
 
+GPS waypoints: if waypoints_file is set (a load_waypoints JSON), its waypoints are
+drawn where they truly are in the world on /gazebo_world/waypoints: green discs
+with numbered labels, placed by converting lat/lon with the world's
+<spherical_coordinates> (as Gazebo's NavSat sensor does). load_waypoints draws
+where the robot thinks they are on /waypoints; the offset between the two is the
+GPS/datum/heading error.
+
 Parameters: world_file (name in gazebo_worlds/worlds or absolute path),
 spawn_x, spawn_y, spawn_yaw (same values as the launch config's spawn stage),
-true_pose_topic (default: none), robot_name (Gazebo model name, default timbot).
+true_pose_topic (default: none), robot_name (Gazebo model name, default timbot),
+waypoints_file (name in load_waypoints/jsons or absolute path, default: none).
 """
+import json
 import math
 import os
 import re
@@ -35,7 +44,7 @@ import time
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import TransformStamped
+from geometry_msgs.msg import Point, TransformStamped
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
@@ -50,17 +59,19 @@ DEFAULT_RGBA = (0.6, 0.6, 0.6, 1.0)
 MESH_STANDIN_RGBA = (1.0, 0.45, 0.0, 1.0)  # barrels
 ROBOT_RGBA = (0.75, 0.75, 0.78, 1.0)
 GHOST_RGBA = (0.2, 1.0, 0.3, 0.45)
+WAYPOINT_RGBA = (0.2, 1.0, 0.3, 0.6)  # ground truth is green, like the ghost
+WGS84_A, WGS84_E2 = 6378137.0, 6.69437999014e-3
 LOWPOLY = 'package://description/rover_model/meshes/lowpoly/{}.STL'
 # Low-poly robot parts: (link, xyz offset from base_link, pitch), offsets summed
 # from the URDF's joints (the ghost has no TF frames of its own, so it needs them).
-ROBOT_PARTS = [('chassis_link', (0.2573, 0.0, 0.1301), 0.0),
-               ('left_wheel_link', (0.2573, 0.3372, 0.1301), 0.0),
-               ('right_wheel_link', (0.2573, -0.3372, 0.1301), 0.0),
-               ('caster_link', (-0.4157, 0.0, 0.2003), 0.0),
-               ('stand_link', (0.1305, 0.0, 0.7849), 0.0),
-               ('zed_link', (0.2041, 0.0, 0.8449), 0.4712389),
-               ('top_lidar_link', (0.4665, 0.0005, 0.4771), 0.0),
-               ('bottom_lidar_link', (0.5108, 0.0, 0.2739), 0.0)]
+ROBOT_PARTS = [('chassis_link', (0.0, 0.0, 0.1301), 0.0),
+               ('left_wheel_link', (0.0, 0.3372, 0.1301), 0.0),
+               ('right_wheel_link', (0.0, -0.3372, 0.1301), 0.0),
+               ('caster_link', (-0.673, 0.0, 0.2003), 0.0),
+               ('stand_link', (-0.1268, 0.0, 0.7849), 0.0),
+               ('zed_link', (-0.0532, 0.0, 0.8449), 0.4712389),
+               ('top_lidar_link', (0.2092, 0.0005, 0.4771), 0.0),
+               ('bottom_lidar_link', (0.2535, 0.0, 0.2739), 0.0)]
 
 
 def robot_markers(ns, rgba, base=None):
@@ -109,6 +120,55 @@ def quaternion(rot):
     return x, y, z, w
 
 
+def latlon_to_world(lat, lon, lat0, lon0, heading_deg):
+    """WGS84 lat/lon -> world x/y around the <spherical_coordinates> origin: a local
+    ENU plane, as Gazebo's NavSat sensor uses (same as map_build/geo.py)."""
+    s = math.sin(math.radians(lat0))
+    w = math.sqrt(1 - WGS84_E2 * s * s)
+    north = math.radians(lat - lat0) * WGS84_A * (1 - WGS84_E2) / w ** 3
+    east = math.radians(lon - lon0) * WGS84_A / w * math.cos(math.radians(lat0))
+    c, s = math.cos(math.radians(heading_deg)), math.sin(math.radians(heading_deg))
+    return c * east + s * north, -s * east + c * north
+
+
+def waypoint_markers(ns, frame, points, rgba, z=0.0):
+    """Numbered waypoint markers: per point (x, y, label, rgba or None), a flat disc
+    (1 m across), a pole so it shows above the barrels, a label, then a line in order."""
+    out = MarkerArray()
+    clear = Marker()
+    clear.action = Marker.DELETEALL
+    out.markers.append(clear)
+
+    def marker(kind, mid, rgba, x=0.0, y=0.0, zz=0.0):
+        m = Marker()
+        m.header.frame_id, m.ns, m.id, m.type, m.action = frame, ns, mid, kind, Marker.ADD
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = x, y, zz
+        m.pose.orientation.w = 1.0
+        m.color.r, m.color.g, m.color.b, m.color.a = rgba
+        out.markers.append(m)
+        return m
+
+    for i, (x, y, label, c) in enumerate(points):
+        c = c or rgba
+        disc = marker(Marker.CYLINDER, 4 * i, c, x, y, z + 0.01)
+        disc.scale.x = disc.scale.y = 1.0
+        disc.scale.z = 0.02
+        pole = marker(Marker.CYLINDER, 4 * i + 1, c[:3] + (1.0,), x, y, z + 0.75)
+        pole.scale.x = pole.scale.y = 0.06
+        pole.scale.z = 1.5
+        text = marker(Marker.TEXT_VIEW_FACING, 4 * i + 2, c[:3] + (1.0,), x, y, z + 1.8)
+        text.scale.z = 0.5
+        text.text = label
+    if len(points) > 1:
+        line = marker(Marker.LINE_STRIP, 4 * len(points), rgba[:3] + (0.8,), zz=z + 0.03)
+        line.scale.x = 0.05
+        for x, y, _, _ in points:
+            p = Point()
+            p.x, p.y = x, y
+            line.points.append(p)
+    return out
+
+
 def visual_rgba(visual):
     for tag in ('diffuse', 'ambient'):
         text = visual.findtext(f'material/{tag}')
@@ -125,7 +185,7 @@ class WorldMarkers(Node):
         # The launch configs store the spawn pose as strings, so accept any type.
         any_type = ParameterDescriptor(dynamic_typing=True)
         spawn = [float(self.declare_parameter(n, d, any_type).value)
-                 for n, d in (('spawn_x', -18.53), ('spawn_y', 0.0), ('spawn_yaw', 1.5708))]
+                 for n, d in (('spawn_x', 19.78), ('spawn_y', -5.45), ('spawn_yaw', -1.5708))]
         if not os.path.isabs(world):
             world = os.path.join(get_package_share_directory('gazebo_worlds'), 'worlds', world)
 
@@ -166,9 +226,39 @@ class WorldMarkers(Node):
         self.create_publisher(MarkerArray, 'robot_lowpoly', latched).publish(
             robot_markers('robot', ROBOT_RGBA))
 
+        wp_file = self.declare_parameter('waypoints_file', '').value
+        if wp_file:
+            self.publish_waypoints(world, wp_file, latched)
+
         self.get_logger().info(
             f'Published {len(self.markers.markers)} objects and {len(self.ground.markers)} ground planes '
             f'from {os.path.basename(world)} on /gazebo_world and /gazebo_world/ground')
+
+    def publish_waypoints(self, world, wp_file, qos):
+        if not os.path.isabs(wp_file):
+            wp_file = os.path.join(get_package_share_directory('load_waypoints'), 'jsons', wp_file)
+        sc = ET.parse(world).getroot().find('world/spherical_coordinates')
+        if sc is None:
+            self.get_logger().warn(f'{os.path.basename(world)} has no <spherical_coordinates>; '
+                                   'GPS waypoints not drawn')
+            return
+        lat0, lon0, heading = (float(sc.findtext(k, '0')) for k in
+                               ('latitude_deg', 'longitude_deg', 'heading_deg'))
+        try:
+            wps = json.load(open(wp_file))['waypoints']
+        except (OSError, ValueError, KeyError) as e:
+            self.get_logger().warn(f'GPS waypoints not drawn: cannot read {wp_file}: {e}')
+            return
+        points = []
+        for i, wp in enumerate(wps):
+            x, y = latlon_to_world(wp['latitude'], wp['longitude'], lat0, lon0, heading)
+            name = wp.get('description', '').split(' (')[0] or f"id {wp.get('id', i)}"
+            points.append((x, y, f'{i + 1} {name}', None))
+        self.create_publisher(MarkerArray, 'gazebo_world/waypoints', qos).publish(
+            waypoint_markers('gps_waypoints_truth', FRAME, points, WAYPOINT_RGBA))
+        self.get_logger().info(
+            f'Published {len(points)} GPS waypoints from {os.path.basename(wp_file)} on /gazebo_world/waypoints: '
+            + ', '.join(f'({x:.2f}, {y:.2f})' for x, y, _, _ in points))
 
     def update_truth_subscription(self):
         watched = self.ghost_pub.get_subscription_count() > 0

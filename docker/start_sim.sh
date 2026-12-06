@@ -1,33 +1,43 @@
 #!/bin/bash
-# Container entrypoint: build (dev only), display for Gazebo's sensors,
+# Container entrypoint: build the mounted checkout, display for Gazebo's sensors,
 # Foxglove bridge, then the sim. Options (environment variables):
-#   TIMBOT_CONFIG=<file>  launch config in launch/config/ (default sim_headless.yaml)
+#   TIMBOT_CONFIG=<file>  launch config in launch/config/ (default sim.yaml, run headless)
 #   TIMBOT_CV=1           simulated ZED camera + lane/depth detection (heavy without a GPU)
 #   TIMBOT_LOG_LEVEL=<l>  set every stage's log_level (debug|info|warn|error), e.g. to
 #                         see node logs in Foxglove's Log panel (/rosout)
 #   TIMBOT_WORLD=0        don't publish the Gazebo world's scenery (/gazebo_world*)
+#   TIMBOT_LOCALIZATION=<mode>  ground_truth (default), odometry or slam: see localization
+#                         in sim.yaml
 #   TIMBOT_GPU=1          render on the host GPU; needs the GPU passed in and the
 #                         host's X display (DISPLAY + /tmp/.X11-unix) mounted. Linux only.
-#   TIMBOT_BUILD=1        colcon build the mounted source first (set by the dev image)
+#   TIMBOT_GPU=wsl        render on the Windows GPU (Docker Desktop on WSL2) through Mesa's
+#                         d3d12 driver; needs /dev/dxg and /usr/lib/wsl mounted
+#                         (docker/compose.wsl-gpu.yaml). TIMBOT_GPU_NAME picks the adapter.
 set -e
 source /opt/ros/humble/setup.bash
 
-if [ "${TIMBOT_BUILD:-0}" = 1 ]; then
-    if [ ! -f /ws/src/timbot/launch/package.xml ]; then
-        echo "Dev mode: mount the timbot repo at /ws/src/timbot (see compose.yaml)." >&2
-        exit 1
-    fi
-    cd /ws
-    colcon build --symlink-install --packages-skip zed_open_source \
-        --event-handlers console_cohesion- status- summary+
+if [ ! -f /ws/src/timbot/launch/package.xml ]; then
+    echo "Mount the timbot repo at /ws/src/timbot (run it with docker compose up dev)." >&2
+    exit 1
 fi
+cd /ws
+colcon build --symlink-install --packages-skip zed_open_source \
+    --event-handlers console_cohesion- status- summary+
 source /ws/install/setup.bash
 
 # Runtime copy of the config with the overrides applied (launch accepts an absolute path).
 share=$(ros2 pkg prefix timbot_launch)/share/timbot_launch/config
 CONFIG=/tmp/run_config.yaml
-cp "$share/${TIMBOT_CONFIG:-sim_headless.yaml}" "$CONFIG"
+cp "$share/${TIMBOT_CONFIG:-sim.yaml}" "$CONFIG"
+# Headless: Gazebo server only (sensors still render offscreen), and Foxglove instead of RViz.
+sed -i -e "s/^  gui: true/  gui: false/" -e "/^rviz:/,/^[^ ]/ s/^  enabled: true/  enabled: false/" "$CONFIG"
 [ "${TIMBOT_CV:-0}" = 1 ] && sed -i "s/^cv_enabled: false/cv_enabled: true/" "$CONFIG"
+TIMBOT_LOCALIZATION=${TIMBOT_LOCALIZATION:-ground_truth}
+case "$TIMBOT_LOCALIZATION" in
+    slam|odometry|ground_truth) ;;
+    *) echo "TIMBOT_LOCALIZATION must be slam, odometry or ground_truth (got '$TIMBOT_LOCALIZATION')." >&2; exit 1 ;;
+esac
+sed -i "s/^localization: .*/localization: $TIMBOT_LOCALIZATION/" "$CONFIG"
 if [ -n "${TIMBOT_LOG_LEVEL:-}" ]; then
     case "$TIMBOT_LOG_LEVEL" in
         debug|info|warn|error) ;;
@@ -45,7 +55,28 @@ else
     # another process, which makes Xvfb refuse to start.
     rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
     Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
-    export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+    export DISPLAY=:99
+    # Without the camera the sensors use ogre, whose gpu_lidar rays all read range_min on
+    # the d3d12 driver; that sim runs at full speed on the CPU anyway, so only CV uses the GPU.
+    if [ "${TIMBOT_GPU:-0}" = wsl ] && ! grep -q "^cv_enabled: true" "$CONFIG"; then
+        echo "TIMBOT_GPU=wsl: CV is off, so rendering on the CPU (the GPU only helps TIMBOT_CV=1)." >&2
+        export LIBGL_ALWAYS_SOFTWARE=1
+    elif [ "${TIMBOT_GPU:-0}" = wsl ]; then
+        if [ ! -e /dev/dxg ] || [ ! -e /usr/lib/wsl/lib/libd3d12.so ]; then
+            echo "TIMBOT_GPU=wsl needs /dev/dxg and /usr/lib/wsl (docker/compose.wsl-gpu.yaml, Docker Desktop on WSL2)." >&2
+            exit 1
+        fi
+        # Mesa's d3d12 driver draws on the Windows GPU through WSL's D3D12 libraries,
+        # still via Xvfb. Without an adapter name it may pick an integrated GPU.
+        # Ogre (ogre2) aborts in TextureGpu::copyTo without GL_ARB_copy_image; d3d12 only
+        # lacks it for compressed<->plain copies (it has GL_NV_copy_image), which Ogre doesn't do.
+        export LD_LIBRARY_PATH=/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+            GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME="${TIMBOT_GPU_NAME:-NVIDIA}" \
+            MESA_EXTENSION_OVERRIDE=+GL_ARB_copy_image
+        sed -i "s/software_rendering: '1'/software_rendering: '0'/" "$CONFIG"
+    else
+        export LIBGL_ALWAYS_SOFTWARE=1
+    fi
 fi
 
 # use_sim_time: Foxglove then stamps the goals it publishes with sim time, not the
@@ -54,16 +85,25 @@ ros2 launch foxglove_bridge foxglove_bridge_launch.xml address:=0.0.0.0 port:=87
 # Foxglove's 3D panel publishes poses to /move_base_simple/goal unless its layout
 # says otherwise; Nav2 only listens on /goal_pose.
 ros2 run topic_tools relay /move_base_simple/goal /goal_pose &
+# Costmaps raised a few cm as /foxglove/*_costmap: drawn in the same plane as /map, they flicker.
+for c in global:0.02 local:0.04; do
+    ros2 run topic_tools transform "/${c%%:*}_costmap/costmap" "/foxglove/${c%%:*}_costmap" \
+        nav_msgs/msg/OccupancyGrid "setattr(m.info.origin.position, 'z', ${c##*:}) or m" --import nav_msgs \
+        --wait-for-start --qos-reliability reliable --qos-durability transient_local --qos-depth 1 &
+done
 
 # The Gazebo world's scenery as markers on /gazebo_world (Foxglove can't show Gazebo itself).
 world_args=$(python3 - "$CONFIG" "${TIMBOT_WORLD:-1}" <<'EOF'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
 g, s = c.get('gazebo') or {}, c.get('spawn') or {}
+w = c.get('load_waypoints') or {}
 if g.get('enabled') and s.get('enabled') and sys.argv[2] != '0':
     print(f"-p world_file:={g.get('world_file', 'track.world')} -p spawn_x:={s.get('x', 0)}"
           f" -p spawn_y:={s.get('y', 0)} -p spawn_yaw:={s.get('yaw', 0)}"
-          " -p true_pose_topic:=/gazebo/_true_poses")
+          " -p true_pose_topic:=/gazebo/_true_poses"
+          # the GPS waypoints' true spots, drawn even when load_waypoints is off
+          + (f" -p waypoints_file:={w['config_file']}" if w.get('config_file') else ''))
 EOF
 )
 if [ -n "$world_args" ]; then

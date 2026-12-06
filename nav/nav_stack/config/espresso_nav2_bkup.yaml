@@ -12,7 +12,8 @@ local_costmap:
       always_send_full_costmap: true
       track_unknown_space: false
 
-      footprint: "[ [0.5, 0.46], [0.5, -0.46], [-0.5, -0.46], [-0.5, 0.46] ]"
+      # Relative to base_link (the drive axle); shifted 0.2573 m back when base_link moved there
+      footprint: "[ [0.2427, 0.46], [0.2427, -0.46], [-0.7573, -0.46], [-0.7573, 0.46] ]"
       footprint_padding: 0.10
 
       # Plugin definitions (note the new plugin syntax)
@@ -105,12 +106,14 @@ global_costmap:
       robot_base_frame: base_link
       update_frequency: 5.0
       publish_frequency: 5.0
-      # A global costmap should stay fixed over the whole static map (sized/
-      # positioned from the static_layer's /map once received), not roll with
-      # the robot. rolling_window=true here made the published costmap's
-      # origin continuously re-center on the robot, which visually reads as
-      # the costmap "drifting" against the fixed map in RViz.
-      rolling_window: false
+      # Keep true: a 100 x 100 m window (width/height below) centred on the robot,
+      # so goals up to ~50 m away can be planned through unmapped space. With
+      # false the costmap is only as big as Cartographer's /map, and any goal
+      # outside the explored area is rejected (sim waypoint test: every 20-40 m
+      # waypoint failed and the robot never moved). The window re-centres as the
+      # robot moves, so in RViz/Foxglove it seems to slide against /map; that's
+      # expected, not drift.
+      rolling_window: true
       always_send_full_costmap: false
       width: 100
       height: 100
@@ -123,7 +126,8 @@ global_costmap:
       
       resolution: 0.05   # Optional, set if not defined elsewhere
 
-      footprint: "[ [0.57, 0.32], [0.57, -0.32], [-0.54, -0.32], [-0.54, 0.32] ]"
+      # Relative to base_link (the drive axle); shifted 0.2573 m back when base_link moved there
+      footprint: "[ [0.3127, 0.32], [0.3127, -0.32], [-0.7973, -0.32], [-0.7973, 0.32] ]"
       footprint_padding: 0.08
 
       # Declare which costmap layers to load
@@ -304,7 +308,7 @@ bt_navigator:
   ros__parameters:
     global_frame: map
     robot_base_frame: base_link
-    odom_topic: /odometry/global
+    odom_topic: /odometry/local  # only for the feedback's time estimate; published in every localization mode
     bt_loop_duration: 100
     default_server_timeout: 20
     # default_bt_xml_filename: "/home/utraart/timbot/nav/nav_stack/config/nav2_reduced_replanning_bt.xml"

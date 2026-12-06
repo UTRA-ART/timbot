@@ -168,6 +168,12 @@
         "/gazebo_world": {
           "visible": false
         },
+        "/gazebo_world/waypoints": {
+          "visible": true
+        },
+        "/waypoints": {
+          "visible": true
+        },
         "/robot_description": {
           "visible": false
         },
@@ -176,13 +182,13 @@
           "colorMode": "map",
           "frameLocked": true
         },
-        "/global_costmap/costmap": {
+        "/foxglove/global_costmap": {
           "visible": true,
           "colorMode": "costmap",
           "alpha": 0.45,
           "frameLocked": true
         },
-        "/local_costmap/costmap": {
+        "/foxglove/local_costmap": {
           "visible": true,
           "colorMode": "costmap",
           "alpha": 0.6,

@@ -20,6 +20,10 @@ team_laptop: false
 cv_enabled: false  # Master CV switch: runs lane_detection + depth_detection. false also
                     # skips the ZED driver on real hardware, and forces lidar-based
                     # ramp detection + lidar-only Cartographer.
+# Where the robot's pose comes from: slam (EKFs + Cartographer, as on the rover), odometry
+# (ekf_local only, map = odom) or ground_truth (sim only: Gazebo's true pose, to test planning
+# and control without localization error; the docker sim's default, see TIMBOT_LOCALIZATION)
+localization: slam
 ramp_seg_using_lidar: true  # true = lidar publishes /ramp_seg, false = depth_detection publishes /ramp_seg
 
 # --- Launch Stages (order matters) ---
@@ -50,12 +54,13 @@ robot_bringup:
 spawn:
   enabled: true
   log_level: error
-  x: "-18.53"
-  y: "0"
+  # 2027 course: South Start/Finish line, lane centre, facing south (44 ft speed check ahead)
+  x: "19.78"
+  y: "-5.45"
   z: "0.05"
   roll: "0"
   pitch: "0"
-  yaw: "1.5708"
+  yaw: "-1.5708"
   delay_sec: 10.0
   expected_topics:
     - /clock
@@ -75,7 +80,7 @@ odom_state:
   vertical_stddev: 0.0 # gps vertical error
   wait_for_datum: false # if this is set to true, then set datum, if false, set magnetic declination radians
   datum: [0.0, 0.0, 0.0]
-  publish_gps_fix: false # GPS waypoints are disabled in simulation when load_waypoints is false
+  publish_gps_fix: false # dead-reckoned /gps/filtered; not needed, the waypoints use Gazebo's /gps/fix
   gps_publish_rate: 0.0 # Do not generate dead-reckoned GPS in simulation
   magnetic_declination_radians: 0.0
   expected_topics:
@@ -131,7 +136,7 @@ depth_detection:  # enabled by cv_enabled
 
 # --- Stage 5: Cartographer (SLAM) ---
 cartographer:
-  enabled: true
+  enabled: true  # only runs with localization: slam
   config_file: cartographer.lua
   log_level: error
   delay_sec: 5.0
@@ -167,8 +172,8 @@ nav_stack:
 
 # --- Stage 9: Load Waypoints ---
 load_waypoints:
-  enabled: true
-  config_file: sim_waypoints_fixed.json
+  enabled: true  # drives to the GPS waypoints on its own; a manual goal (Foxglove/RViz) takes over
+  config_file: sim_waypoints_2027.json  # 2027 course, from gazebo_worlds/map_build/11_waypoints_json.py
   gps_topic: /gps/fix
   log_level: error
   delay_sec: 2.0

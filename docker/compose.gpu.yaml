@@ -1,6 +1,6 @@
 # Linux + NVIDIA only: render Gazebo's sensors on the GPU through your X display.
 # Needs the NVIDIA Container Toolkit, and once per login:  xhost +SI:localuser:root
-#   docker compose -f compose.yaml -f docker/compose.gpu.yaml up [dev]
+#   docker compose -f compose.yaml -f docker/compose.gpu.yaml up dev
 
 x-gpu: &gpu
   environment:
@@ -18,5 +18,4 @@ x-gpu: &gpu
             capabilities: [gpu]
 
 services:
-  sim: *gpu
   dev: *gpu

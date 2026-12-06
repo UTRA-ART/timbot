@@ -1,0 +1,14 @@
+custom_nav_controller:
+  ros__parameters:
+    odom_topic: "/odometry/global"
+    plan_topic: "/plan"
+    cmd_vel_topic: "/nav_vel"
+    controller_frequency: 20.0
+    lookahead_distance: 1.0
+    goal_tolerance: 0.1
+    kP: 1.0
+    kD: 1.0
+    max_linear_velocity: 1.0
+    max_angular_velocity: 1.0
+    max_forwards_linear_acceleration: 100.0
+    max_angular_acceleration: 100.0
