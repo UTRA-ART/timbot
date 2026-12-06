@@ -31,6 +31,12 @@ def generate_launch_description():
         description='GPS topic used to initialize waypoint coordinates'
     )
 
+    localization_arg = DeclareLaunchArgument(
+        'localization',
+        default_value='slam',
+        description='slam | odometry | ground_truth: what respawn resets'
+    )
+
     # log_level argument — controls verbosity (debug, info, warn, error)
     log_level_arg = DeclareLaunchArgument(
         'log_level',
@@ -56,7 +62,8 @@ def generate_launch_description():
         parameters=[{
             'use_sim_time': use_sim_time,
             'waypoints_file': waypoints_file,
-            'gps_topic': LaunchConfiguration('gps_topic')
+            'gps_topic': LaunchConfiguration('gps_topic'),
+            'localization': LaunchConfiguration('localization')
         }]
     )
 
@@ -99,6 +106,7 @@ def generate_launch_description():
         config_file_arg,
         gps_topic_arg,
         log_level_arg,
+        localization_arg,
         navigate_waypoints_node,
         ramp_navigate_node,
         nav_options_node,

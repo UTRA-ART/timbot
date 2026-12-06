@@ -44,13 +44,6 @@ ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 # detector (the sim default) doesn't need it, and it would triple the image size.
 RUN pip3 install --no-cache-dir utm
 
-# The one Gazebo model track.world loads.
-RUN git clone --depth 1 --filter=blob:none --sparse https://github.com/osrf/gazebo_models.git /tmp/gm \
-    && git -C /tmp/gm sparse-checkout set construction_barrel \
-    && mkdir -p /root/.gazebo/models \
-    && mv /tmp/gm/construction_barrel /root/.gazebo/models/ \
-    && rm -rf /tmp/gm
-
 COPY --from=manifests /manifests /ws/src/timbot
 RUN apt-get update \
     && rosdep update --rosdistro humble \

@@ -154,6 +154,10 @@ def launch_odom_state(config: dict, sim: bool, context: LaunchContext) -> list:
         'magnetic_declination_radians': str(odom_cfg.get('magnetic_declination_radians', 0.0)),
         'publish_gps_fix': str(odom_cfg.get('publish_gps_fix', True)).lower(),
         'gps_publish_rate': str(odom_cfg.get('gps_publish_rate', 10.0)),
+        'localization': config['localization'],
+        'spawn_x': str(config.get('spawn', {}).get('x', 0.0)),
+        'spawn_y': str(config.get('spawn', {}).get('y', 0.0)),
+        'spawn_yaw': str(config.get('spawn', {}).get('yaw', 0.0)),
     }
     config_file = odom_cfg.get('config_file', '')
     if config_file:
@@ -325,6 +329,7 @@ def launch_nav_stack(config: dict, sim: bool, context: LaunchContext) -> list:
     launch_args = {
         'sim': str(sim).lower(),
         'log_level': log_level,
+        'use_map': str(config['localization'] == 'slam').lower(),  # only Cartographer publishes /map
     }
 
     config_file = nav_cfg.get('config_file', '')
@@ -348,6 +353,7 @@ def launch_load_waypoints(config: dict, sim: bool, context: LaunchContext) -> li
     launch_args = {
         'sim': str(sim).lower(),
         'log_level': log_level,
+        'localization': config['localization'],
     }
 
     config_file = wp_cfg.get('config_file', '')
@@ -765,6 +771,16 @@ def orchestrate_launch(context: LaunchContext) -> list:
     sim = config.get('sim', True)
     use_topic_check = config.get('use_topic_check', True)
     team_laptop = config.get('team_laptop', False)
+
+    # Localization source (see sim.yaml); only slam runs Cartographer
+    localization = config.setdefault('localization', 'slam')
+    if localization not in ('slam', 'odometry', 'ground_truth'):
+        raise RuntimeError(f"localization must be slam, odometry or ground_truth, got '{localization}'")
+    if localization == 'ground_truth' and not sim:
+        raise RuntimeError('localization: ground_truth needs the simulator (sim: true)')
+    if localization != 'slam':
+        config.setdefault('cartographer', {})['enabled'] = False
+    print(f'[timbot_launch] localization: {localization}', flush=True)
 
     # Master CV switch: when false, force off every CV-dependent stage
     # regardless of their individual `enabled` flags, and fall back to

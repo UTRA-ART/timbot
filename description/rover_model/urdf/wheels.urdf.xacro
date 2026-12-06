@@ -63,8 +63,9 @@
 
     <gazebo reference="left_wheel_link">
         <material>Gazebo/Black</material>
-        <mu1 value="100.0"/>
-        <mu2 value="100.0"/>
+        <!-- rubber on asphalt; Gazebo uses the lower of the two surfaces' mu -->
+        <mu1 value="1.0"/>
+        <mu2 value="1.0"/>
         <kp value="10000000.0" />
         <kd value="1.0" />
     </gazebo>
@@ -119,8 +120,9 @@
 
     <gazebo reference="right_wheel_link">
         <material>Gazebo/Black</material>
-        <mu1 value="100.0"/>
-        <mu2 value="100.0"/>
+        <!-- rubber on asphalt; Gazebo uses the lower of the two surfaces' mu -->
+        <mu1 value="1.0"/>
+        <mu2 value="1.0"/>
         <kp value="10000000.0" />
         <kd value="1.0" />
     </gazebo>
@@ -151,10 +153,12 @@
             </material>
         </visual>
 
+        <!-- A frictionless sphere stands in for the swivel caster (the joint is fixed, so the
+             mesh dragged like a skid). Its bottom is level with the drive wheels'. -->
         <collision>
-            <origin xyz="0 0 0" rpy="0 0 0" />
+            <origin xyz="-0.0445 0 -0.1452" rpy="0 0 0" />
             <geometry>
-                <mesh filename="package://description/rover_model/meshes/caster_link.STL" />
+                <sphere radius="0.05"/>
             </geometry>
         </collision>
     </link>
@@ -168,8 +172,9 @@
 
     <gazebo reference="caster_link">
         <material>Gazebo/Black</material>
-        <mu1 value="100.0"/>
-        <mu2 value="100.0"/>
+        <!-- frictionless: rolls and swivels freely -->
+        <mu1 value="0.0"/>
+        <mu2 value="0.0"/>
         <kp value="10000000.0" />
         <kd value="1.0" />
     </gazebo>

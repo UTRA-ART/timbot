@@ -6,6 +6,8 @@
 #   TIMBOT_LOG_LEVEL=<l>  set every stage's log_level (debug|info|warn|error), e.g. to
 #                         see node logs in Foxglove's Log panel (/rosout)
 #   TIMBOT_WORLD=0        don't publish the Gazebo world's scenery (/gazebo_world*)
+#   TIMBOT_LOCALIZATION=<mode>  ground_truth (default), odometry or slam: see localization
+#                         in sim.yaml
 #   TIMBOT_GPU=1          render on the host GPU; needs the GPU passed in and the
 #                         host's X display (DISPLAY + /tmp/.X11-unix) mounted. Linux only.
 #   TIMBOT_GPU=wsl        render on the Windows GPU (Docker Desktop on WSL2) through Mesa's
@@ -30,6 +32,12 @@ cp "$share/${TIMBOT_CONFIG:-sim.yaml}" "$CONFIG"
 # Headless: Gazebo server only (sensors still render offscreen), and Foxglove instead of RViz.
 sed -i -e "s/^  gui: true/  gui: false/" -e "/^rviz:/,/^[^ ]/ s/^  enabled: true/  enabled: false/" "$CONFIG"
 [ "${TIMBOT_CV:-0}" = 1 ] && sed -i "s/^cv_enabled: false/cv_enabled: true/" "$CONFIG"
+TIMBOT_LOCALIZATION=${TIMBOT_LOCALIZATION:-ground_truth}
+case "$TIMBOT_LOCALIZATION" in
+    slam|odometry|ground_truth) ;;
+    *) echo "TIMBOT_LOCALIZATION must be slam, odometry or ground_truth (got '$TIMBOT_LOCALIZATION')." >&2; exit 1 ;;
+esac
+sed -i "s/^localization: .*/localization: $TIMBOT_LOCALIZATION/" "$CONFIG"
 if [ -n "${TIMBOT_LOG_LEVEL:-}" ]; then
     case "$TIMBOT_LOG_LEVEL" in
         debug|info|warn|error) ;;

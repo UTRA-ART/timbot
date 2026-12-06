@@ -152,9 +152,8 @@
              rolled 180° about X relative to base_link. This rpy MUST match the
              real sensor mounting — TF uses it to rotate gyro/accel into base_link.
              If you ever remount the IMU FLU (x-fwd, y-left, z-up), change to "0 0 0". -->
-        <origin xyz="0.0969 0.0229 0" rpy="0 0 0" />
-        <!-- The x-pos is same as it's actual position on the stand, but z-pos same as base_link
-             x: imu_x_dist_to_stand + chassis_to_stand_link_x_dist -->
+        <origin xyz="-0.1604 0.0229 0" rpy="0 0 0" />
+        <!-- The x-pos is same as it's actual position on the stand, but z-pos same as base_link -->
         <parent link="base_link" /> <!-- The frame origin is centered on base_link -->
         <child link="imu_link" />
         <axis xyz="0 0 0" />

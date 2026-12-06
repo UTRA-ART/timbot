@@ -115,6 +115,8 @@ class NavigateWaypoints(Node):
 
         self.declare_parameter('cartographer_config_basename', 'cartographer.lua')
         self.declare_parameter('cartographer_active_trajectory_id', 0)
+        # What respawn resets: slam = Cartographer + both EKFs, odometry = ekf_local, ground_truth = nothing
+        self.localization = self.declare_parameter('localization', 'slam').value
         # self.declare_parameter('restart_cartographer_on_respawn', True)
         self.cartographer_config_dir = self.get_parameter('cartographer_config_dir').value
         self.cartographer_config_basename = self.get_parameter('cartographer_config_basename').value
@@ -326,7 +328,11 @@ class NavigateWaypoints(Node):
             return False
 
 
-        if not self.restart_cartographer_trajectory(map_pose, timeout_sec=timeout_sec):
+        if self.localization == 'ground_truth':
+            self.get_logger().info('Ground-truth localization: nothing to reset after the teleport')
+            return True
+
+        if self.localization == 'slam' and not self.restart_cartographer_trajectory(map_pose, timeout_sec=timeout_sec):
             self.get_logger().error('Failed to restart Cartographer trajectory at respawn pose')
             return False
 
@@ -374,11 +380,12 @@ class NavigateWaypoints(Node):
 
             return True
 
-        ok_global = call_set_pose(self.ekf_global_set_pose_client, '/ekf_global/set_pose', map_msg)
-        if not ok_global:
-            self.get_logger().info('Unsuccessfully reset global(map) EKF')
-            return False
-        self.get_logger().info('Succesfully reset global(map) EKF')
+        if self.localization == 'slam':
+            ok_global = call_set_pose(self.ekf_global_set_pose_client, '/ekf_global/set_pose', map_msg)
+            if not ok_global:
+                self.get_logger().info('Unsuccessfully reset global(map) EKF')
+                return False
+            self.get_logger().info('Succesfully reset global(map) EKF')
         ok_local = call_set_pose(self.ekf_local_set_pose_client, '/ekf_local/set_pose', odom_msg)
         if not ok_local:
             self.get_logger().info('Unsuccessfully reset local(odom) EKF')

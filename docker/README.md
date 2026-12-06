@@ -1,6 +1,6 @@
 # Timbot sim in Docker + Foxglove
 
-Runs the full sim (Gazebo, EKFs, Cartographer, Nav2) headless in a container on
+Runs the full sim (Gazebo, Nav2, and optionally the EKFs and Cartographer) headless in a container on
 Windows, macOS or Linux, and shows it in Foxglove instead of RViz/Gazebo windows.
 No ROS install or GPU needed on your machine.
 
@@ -49,6 +49,7 @@ Set before the command, e.g. `TIMBOT_CV=1 docker compose up dev`
 |---|---|
 | `TIMBOT_CV=1` | Simulated ZED camera + lane/depth detection (`/zed_node/left/image`, `/cv/model_output`). Best with the GPU setup below. On the CPU it still works, but the camera runs at ~4–6 Hz and the sim runs below real time (real-time factor ~0.4–0.6). |
 | `TIMBOT_LOG_LEVEL=info` | Sets every node's log level (`debug`, `info`, `warn`, `error`). The configs default most nodes to `error`; use `info` to see node logs in a Foxglove **Log** panel on `/rosout`. Launch and Gazebo output only appear in `docker compose logs -f`. |
+| `TIMBOT_LOCALIZATION=slam` | Where the robot's pose comes from (overrides `localization` in the config). Default `ground_truth`: Gazebo's true pose, to test planning and control without localization error. `odometry`: wheel odometry + IMU only (drifts over a lap). `slam`: EKFs + Cartographer, as on the rover; the only mode with a `/map`. |
 | `TIMBOT_WORLD=0` | Don't publish the ground-truth topics at all (`/gazebo_world*`); saves a little CPU in the container. |
 | `TIMBOT_CONFIG=<file>` | Launch config from `launch/config/` (default `sim.yaml`; always run headless: no Gazebo GUI or RViz). |
 | `TIMBOT_TAG=<tag>` | Which published image `docker compose up dev` pulls (default `latest`, built from `main`). |
