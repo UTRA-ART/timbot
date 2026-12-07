@@ -127,6 +127,9 @@ class NavigateWaypoints(Node):
         # State
         self.waypoints = {}
         self.pose_queue = []  # Queue of (PoseStamped, description) tuples, in map frame
+        self.initial_pose = None
+        self.start_latitude = None
+        self.start_longitude = None
         self.max_time_for_transform = 60.0
         self.waited_for_transform = False
         self.ignore_lidar = False
@@ -605,6 +608,8 @@ class NavigateWaypoints(Node):
             self.get_logger().error('Failed to get GPS fix')
             return
 
+        self.start_latitude = gps_info.latitude
+        self.start_longitude = gps_info.longitude
         start_utm = utm.from_latlon(gps_info.latitude, gps_info.longitude)
         self.start_easting = start_utm[0]
         self.start_northing = start_utm[1]
@@ -614,10 +619,35 @@ class NavigateWaypoints(Node):
 
         frame = waypoint_data["waypoints"][0].get("frame_id", "map")
         self.is_clockwise = waypoint_data["clockwise"]
+        self.initial_pose = self.utm_to_map_pose(
+            self.start_easting, self.start_northing, frame
+        )
+        if self.initial_pose is not None:
+            try:
+                initial_transform = self.tf_buffer.lookup_transform(
+                    frame, 'base_link', Time(), timeout=Duration(seconds=2)
+                )
+                self.initial_pose.pose.position.x = initial_transform.transform.translation.x
+                self.initial_pose.pose.position.y = initial_transform.transform.translation.y
+                self.initial_pose.pose.position.z = initial_transform.transform.translation.z
+                self.initial_pose.pose.orientation = initial_transform.transform.rotation
+            except Exception as e:
+                self.get_logger().warn(
+                    f'Could not capture initial robot pose; using GPS-derived position and orientation: {e}'
+                )
+
+        return_waypoint = {
+            "id": len(waypoint_data["waypoints"]),
+            "latitude": self.start_latitude,
+            "longitude": self.start_longitude,
+            "description": "Return to starting position",
+            "frame_id": frame,
+        }
+        waypoint_data["waypoints"].append(return_waypoint)
 
         # Convert each waypoint lat/lon to UTM, then transform to map frame
         midpoint_utms = []
-        for i, wp in enumerate(waypoint_data["waypoints"]):
+        for i, wp in enumerate(waypoint_data["waypoints"][:-1]):
             self.waypoints[i] = [wp["latitude"], wp["longitude"]]
             utm_coords = utm.from_latlon(wp["latitude"], wp["longitude"], force_zone_number=self.utm_zone, force_zone_letter=self.utm_letter)
             midpoint_utms.append({
@@ -646,7 +676,29 @@ class NavigateWaypoints(Node):
                 self.get_logger().info(f'Waypoint {i}: {wp_utm["description"]} -> ({pose.pose.position.x:.2f}, {pose.pose.position.y:.2f})')
             else:
                 self.get_logger().warn(f'Failed to convert waypoint {i} to map frame')
-        
+
+        if self.initial_pose is not None:
+            return_entry = (self.initial_pose, return_waypoint["description"])
+            if self.start_direction == 1:
+                return_idx = len(self.pose_queue)
+                self.pose_queue.append(return_entry)
+                self.waypoints[return_idx] = [self.start_latitude, self.start_longitude]
+            else:
+                self.pose_queue.insert(0, return_entry)
+                self.waypoints = {
+                    waypoint_id + 1: position
+                    for waypoint_id, position in self.waypoints.items()
+                }
+                self.waypoints[0] = [self.start_latitude, self.start_longitude]
+            self.get_logger().info(
+                f'Added return waypoint to initial position at queue index '
+                f'{0 if self.start_direction == -1 else len(self.pose_queue) - 1}'
+            )
+        else:
+            self.get_logger().error(
+                'Initial pose unavailable; could not add return-to-start waypoint.'
+            )
+
         self.get_logger().info(f'Loaded {len(self.pose_queue)} waypoints into queue')
 
     def add_corners_utm(self, midpoints):
